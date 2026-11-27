@@ -47,6 +47,7 @@ test('KH0002 matches the reference orientation in the measured SVG and gallery t
     assert.ok(verticalsInDrawing.has('0:244'))
     const rootAt = (end) => Number(svg.match(new RegExp(`d="M([\\d.]+) 0L\\1 ${end}"`))?.[1])
     assert.equal(rootAt(200) - rootAt(-252), 6.5 * 8)
+    assert.match(svg, /d="M214 0L214 172"[^>]+stroke-width="0\.45"/)
     const spaced = recordDiagram(record, palette, { spread: true }).svg
     const axes = new Set([...spaced.matchAll(/d="M([\d.]+) (-?[\d.]+)L\1 (-?[\d.]+)"/g)]
       .map(([, x]) => Number(x)))
