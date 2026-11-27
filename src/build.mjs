@@ -121,7 +121,10 @@ ${catalog ? `<script src="${searchScript}" defer></script>` : ''}
 <header class="shell top">
   <a class="brand" href="${localized(lang, '/')}"><img src="${icon}" width="26" height="26" alt="">Open Quipu</a>
   <nav class="languages" aria-label="${text.language}">
-    ${languages.map((code) => `<a href="${localized(code, path)}" hreflang="${code}" lang="${code}" aria-label="${locales[code].name}"${code === lang ? ' aria-current="page"' : ''}>${code.toUpperCase()}</a>`).join('')}
+    ${languages.map((code) => {
+      const abbreviation = code.toUpperCase()
+      return `<a href="${localized(code, path)}" hreflang="${code}" lang="${code}" aria-label="${abbreviation} · ${locales[code].name}"${code === lang ? ' aria-current="page"' : ''}>${abbreviation}</a>`
+    }).join('')}
   </nav>
 </header>
 <main class="shell" id="main">${body}</main>
