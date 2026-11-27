@@ -1,0 +1,10 @@
+{
+  "name": "openquipu",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "build": "node src/build.mjs"
+  }
+}

@@ -1,0 +1,247 @@
+import { createHash } from 'node:crypto'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { recordDiagram, thumbnail } from './diagram.mjs'
+import { locales } from './text.mjs'
+
+const origin = 'https://openquipu.com'
+const sourceCommit = '6adc7249e6f566ddb2ca55ac7d2490bb3fda6f05'
+const dataSource = `https://github.com/open-quipu/quipus/tree/${sourceCommit}`
+const codeSource = 'https://github.com/open-quipu/openquipu.com'
+const database = 'data/quipus.sqlite'
+const output = 'dist'
+const itemsPerPage = 24
+const languages = Object.keys(locales)
+const escaped = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
+const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => escaped[character])
+const hash = (value) => createHash('sha256').update(value).digest('hex')
+const count = (amount, lang) => new Intl.NumberFormat(lang).format(amount)
+const number = (amount, singular, plural, lang) => `${count(amount, lang)} ${amount === 1 ? singular : plural}`
+const localized = (lang, path) => lang === 'es' ? path : `/${lang}${path === '/' ? '' : path}`
+const detailPath = (id) => `/quipus/${id}`
+const catalogPath = (page) => page === 1 ? '/' : `/page/${page}`
+const asset = (file) => `/assets/${file}`
+
+const checksum = hash(await readFile(database))
+if (checksum !== '446bbef0b43598f6a2518fae40732e12365393d838e6bd0d9cfcd1f8aafa85b4') {
+  throw new Error('Database checksum does not match the pinned Open Quipu snapshot.')
+}
+
+const db = new DatabaseSync(database, { readOnly: true })
+const quipus = db.prepare('SELECT * FROM quipu ORDER BY quipu_id').all().map((row) => ({
+  ...row,
+  records: JSON.parse(row.okr_ids).map((id) => ({ id, cords: [] })),
+  count: 0,
+}))
+const cordRows = db.prepare('SELECT * FROM cord ORDER BY quipu_id, record_index, recorded_order, cord_id').all()
+db.close()
+const byId = new Map(quipus.map((quipu) => [quipu.quipu_id, quipu]))
+for (const cord of cordRows) {
+  const quipu = byId.get(cord.quipu_id)
+  quipu.records[cord.record_index - 1].cords.push(cord)
+  quipu.count++
+}
+const pageCount = Math.ceil(quipus.length / itemsPerPage)
+await rm(output, { recursive: true, force: true })
+for (const dir of ['assets', 'assets/diagrams', 'assets/thumbs', ...languages.flatMap((lang) => [
+  localized(lang, '/quipus').slice(1), localized(lang, '/page').slice(1),
+])]) {
+  await mkdir(join(output, dir), { recursive: true })
+}
+
+async function fingerprint(name, extension, contents) {
+  const file = `${name}.${hash(contents).slice(0, 12)}.${extension}`
+  await writeFile(join(output, 'assets', file), contents)
+  return asset(file)
+}
+
+const stylesheet = await fingerprint('site', 'css', await readFile('src/site.css'))
+await writeFile(join(output, 'assets', 'space-grotesk-latin-v22.woff2'), await readFile('src/space-grotesk-latin-v22.woff2'))
+await fingerprint('ofl-space-grotesk', 'txt', await readFile('src/OFL-Space-Grotesk.txt'))
+const searchScript = await fingerprint('search', 'js', await readFile('src/search.js'))
+const icon = await fingerprint('icon', 'svg', await readFile('src/icon.svg'))
+const ogImage = await fingerprint('openquipu', 'png', await readFile('src/share.png'))
+const license = await fingerprint('license', 'txt', await readFile('data/LICENSE'))
+const okrLicense = await fingerprint('license-okr', 'txt', await readFile('data/LICENSE-OKR.txt'))
+const assetsVersion = `${sourceCommit.slice(0, 8)}-${hash(await readFile('src/diagram.mjs')).slice(0, 10)}`
+for (const quipu of quipus) {
+  const id = quipu.quipu_id
+  const thumb = `thumbs/${id}.${assetsVersion}.svg`
+  quipu.image = asset(thumb)
+  await writeFile(join(output, 'assets', thumb), thumbnail(quipu.records.map((record) => record.cords)))
+  for (const record of quipu.records.filter(({ cords }) => cords.length)) {
+    const { svg, ...diagram } = recordDiagram(record.cords)
+    const file = `diagrams/${id}-${record.id}.${assetsVersion}.svg`
+    await writeFile(join(output, 'assets', file), svg)
+    record.diagram = { ...diagram, path: asset(file) }
+  }
+}
+
+const searchIndex = await fingerprint('collection', 'json', JSON.stringify(quipus.map((quipu) => [
+  quipu.quipu_id, quipu.alias ?? '', quipu.museum ?? '', quipu.provenance ?? '',
+  quipu.records.map(({ id }) => id).join(' '), quipu.count, quipu.image,
+])))
+
+function alternates(path) {
+  return [...languages, 'x-default'].map((lang) => [lang, origin + localized(lang === 'x-default' ? 'es' : lang, path)])
+}
+
+function layout({ lang, path, title, description, body, catalog = false, notFound = false, schema }) {
+  const text = locales[lang]
+  const url = origin + localized(lang, path)
+  return `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escape(title)}</title>
+<meta name="description" content="${escape(description)}">
+${notFound ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${url}">
+${alternates(path).map(([code, href]) => `<link rel="alternate" hreflang="${code}" href="${href}">`).join('\n')}
+<meta property="og:site_name" content="Open Quipu">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="${text.og}">
+${languages.filter((code) => code !== lang).map((code) => `<meta property="og:locale:alternate" content="${locales[code].og}">`).join('\n')}
+<meta property="og:title" content="${escape(title)}">
+<meta property="og:description" content="${escape(description)}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${origin + ogImage}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Open Quipu · ${text.diagram}">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">${JSON.stringify(schema).replace(/</g, '\\u003c')}</script>`}
+<link rel="icon" href="${icon}" type="image/svg+xml">
+<link rel="stylesheet" href="${stylesheet}">
+${catalog ? `<script src="${searchScript}" defer></script>` : ''}
+</head>
+<body>
+<a class="skip" href="#main">${text.skip}</a>
+<header class="shell top">
+  <a class="brand" href="${localized(lang, '/')}"><img src="${icon}" width="26" height="26" alt="">Open Quipu</a>
+  <nav class="languages" aria-label="${text.language}">
+    ${languages.map((code) => `<a href="${localized(code, path)}" hreflang="${code}" lang="${code}" aria-label="${locales[code].name}"${code === lang ? ' aria-current="page"' : ''}>${code.toUpperCase()}</a>`).join('')}
+  </nav>
+</header>
+<main class="shell" id="main">${body}</main>
+<footer class="shell footer">
+  <span>Open Quipu</span>
+  <div><a href="${dataSource}">${text.source}</a><a href="https://doi.org/10.5281/zenodo.18025748">${text.upstream}</a><a href="${codeSource}">${text.code}</a></div>
+</footer>
+</body>
+</html>`
+}
+
+function card(quipu, lang, index) {
+  const text = locales[lang]
+  return `<li><a class="card" href="${localized(lang, detailPath(quipu.quipu_id))}">
+    <img src="${quipu.image}" width="320" height="142" alt=""${index >= 6 ? ' loading="lazy"' : ''} decoding="async">
+    <div class="card-label"><strong>${quipu.quipu_id}</strong><span>${quipu.count ? number(quipu.count, text.cord.toLowerCase(), text.cords, lang) : text.noCords}</span></div>
+    ${quipu.alias ? `<div class="card-alias">${escape(quipu.alias)}</div>` : ''}
+  </a></li>`
+}
+
+function gallery(lang, page) {
+  const text = locales[lang]
+  const path = catalogPath(page)
+  const entries = quipus.slice((page - 1) * itemsPerPage, page * itemsPerPage)
+  const featured = byId.get('QU0006')
+  const heroImage = featured.records[0].diagram
+  const intro = page === 1
+    ? `<section class="hero"><div>
+        <p class="eyebrow"><span class="dot"></span>${text.archive}</p>
+        <h1>${text.title}</h1><p class="intro">${text.intro}</p>
+        <p class="counts">${count(quipus.length, lang)} ${text.inventory}<span aria-hidden="true">/</span>${count(cordRows.length, lang)} ${text.cords}</p>
+      </div><a class="hero-diagram" href="${localized(lang, detailPath(featured.quipu_id))}">
+        <img src="${heroImage.path}" width="${heroImage.width}" height="${heroImage.height}" alt="" fetchpriority="high">
+        <span>${featured.quipu_id} <span aria-hidden="true">↗</span></span>
+      </a></section>`
+    : `<section class="subhead"><h1>${text.title}</h1><p>${text.page} ${page} ${text.of} ${pageCount}</p></section>`
+  const pageTitle = page === 1 ? text.title : `${text.title} · ${text.page} ${page}`
+  return layout({
+    lang, path, title: `${pageTitle} | Open Quipu`, description: page === 1 ? text.intro : `${pageTitle}. ${text.intro}`,
+    catalog: true, schema: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: pageTitle, inLanguage: lang, url: origin + localized(lang, path) },
+    body: `${intro}
+<section class="collection" aria-labelledby="collection-title">
+  <div class="collection-head">
+    <h2 id="collection-title">${text.collection}</h2>
+    <form hidden role="search" class="search" data-index="${searchIndex}" data-prefix="${lang === 'es' ? '' : `/${lang}`}"
+      data-searching="${text.searching}" data-results="${text.results}" data-empty="${text.noResults}" data-error="${text.searchError}"
+      data-cord="${text.cord.toLowerCase()}" data-cords="${text.cords}" data-no-cords="${text.noCords}">
+      <label for="search">${text.search}</label>
+      <input id="search" name="q" type="search" placeholder="${text.placeholder}" autocomplete="off" aria-controls="search-results">
+    </form>
+  </div>
+  <p class="search-status" role="status" id="search-status" hidden></p>
+  <ul class="grid" id="search-results" hidden></ul>
+  <div id="catalog">
+    <ul class="grid">${entries.map((quipu, i) => card(quipu, lang, i)).join('')}</ul>
+    <nav class="pagination" aria-label="${text.pagination}">
+      ${page > 1 ? `<a rel="prev" href="${localized(lang, catalogPath(page - 1))}">← ${text.previous}</a>` : '<span></span>'}
+      <span>${text.page} ${page} ${text.of} ${pageCount}</span>
+      ${page < pageCount ? `<a rel="next" href="${localized(lang, catalogPath(page + 1))}">${text.next} →</a>` : '<span></span>'}
+    </nav>
+  </div>
+</section>`,
+  })
+}
+
+function cordTable(cords, lang) {
+  const text = locales[lang]
+  const rows = new Map(cords.map(({ cord_id }, i) => [cord_id, i + 1]))
+  return `<details class="cord-data"><summary>${text.table}</summary>
+    <div class="table-scroll" role="region" aria-label="${text.table}" tabindex="0"><table>
+      <thead><tr>${[text.cord, text.order, text.level, text.parent, text.color, text.value].map((label) => `<th scope="col">${label}</th>`).join('')}</tr></thead>
+      <tbody>${cords.map((cord) => `<tr><th scope="row" title="${escape(cord.cord_id)}">${rows.get(cord.cord_id)}</th>
+        <td>${cord.recorded_order ?? '—'}</td><td>${cord.okr_level}</td><td>${rows.get(cord.parent_cord_id) ?? '—'}</td>
+        <td>${escape(cord.color_pattern || '—')}</td><td>${cord.total_value ?? text.values[cord.value_status]}</td></tr>`).join('')}</tbody>
+    </table></div>
+  </details>`
+}
+
+function detail(quipu, lang) {
+  const text = locales[lang]
+  const id = quipu.quipu_id
+  const name = `${text.quipu} ${id}`
+  const stats = quipu.count ? number(quipu.count, text.cord.toLowerCase(), text.cords, lang) : text.noCords
+  const description = [name, quipu.alias, quipu.museum, stats].filter(Boolean).join(' · ')
+  return layout({
+    lang, path: detailPath(id), title: `${name}${quipu.alias ? ` (${quipu.alias})` : ''} | Open Quipu`, description,
+    schema: { '@context': 'https://schema.org', '@type': 'WebPage', name, description, inLanguage: lang, url: origin + localized(lang, detailPath(id)), isPartOf: { '@type': 'WebSite', name: 'Open Quipu', url: origin } },
+    body: `<article class="detail">
+      <a class="back" href="${localized(lang, '/')}">← ${text.back}</a>
+      <div class="detail-head"><div><p class="eyebrow">${text.quipu}</p><h1>${id}</h1><p class="counts">${stats}</p></div>
+      <dl>${[[text.alias, quipu.alias], [text.museum, quipu.museum], [text.provenance, quipu.provenance], ['OKR', quipu.records.map(({ id: recordId }) => recordId).join(' · ')]].filter(([, value]) => value).map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl></div>
+      <h2>${text.diagram}</h2>
+      ${quipu.count ? `<p class="method">${text.method}${quipu.records.some(({ diagram }) => diagram?.hasDetached) ? ` ${text.detached}` : ''}</p>` : ''}
+      ${quipu.records.map(({ diagram, cords, id: recordId }, i) => `<section class="record">
+        <div class="record-head"><h3>${recordId}</h3>${diagram ? `<span>${number(cords.length, text.cord.toLowerCase(), text.cords, lang)}</span>` : ''}</div>
+        ${diagram ? `<div class="diagram-scroll" role="region" aria-label="${text.diagram} · ${recordId}" tabindex="0"><img src="${diagram.path}" width="${diagram.width}" height="${diagram.height}" alt="${text.diagram} · ${recordId}"${i ? ' loading="lazy"' : ''}></div>
+          <p class="hint">${text.scroll}</p>${cordTable(cords, lang)}`
+          : `<p class="empty">${text.noCords}</p>`}
+      </section>`).join('')}
+      ${quipu.image_url ? `<a class="reference" href="${escape(quipu.image_url)}">${text.reference} ↗</a>` : ''}
+    </article>`,
+  })
+}
+
+const routes = []
+async function pageFile(lang, path, html) {
+  const route = localized(lang, path)
+  await writeFile(join(output, route === '/' ? 'index.html' : `${route.slice(1)}.html`), html)
+  routes.push(`<url><loc>${origin + route}</loc>${alternates(path).map(([code, href]) => `<xhtml:link rel="alternate" hreflang="${code}" href="${href}"/>`).join('')}</url>`)
+}
+
+for (const lang of languages) {
+  for (let page = 1; page <= pageCount; page++) await pageFile(lang, catalogPath(page), gallery(lang, page))
+  for (const quipu of quipus) await pageFile(lang, detailPath(quipu.quipu_id), detail(quipu, lang))
+}
+await writeFile(join(output, '404.html'), layout({
+  lang: 'es', path: '/', title: `${locales.es.missing} | Open Quipu`, description: locales.es.missing, notFound: true,
+  body: `<section class="subhead"><h1>${locales.es.missing}</h1><a href="/">← ${locales.es.back}</a></section>`,
+}))
+await writeFile(join(output, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${routes.join('\n')}\n</urlset>`)
+await writeFile(join(output, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`)
+await writeFile(join(output, 'data-credits.txt'), `Open Quipu\n${dataSource}\nOpen Khipu Repository 2.1.0: https://doi.org/10.5281/zenodo.18025748\nLicenses: ${origin + license}\n${origin + okrLicense}\n`)
+console.log(`Generated ${routes.length} pages from ${quipus.length} quipus and ${cordRows.length} cords.`)
