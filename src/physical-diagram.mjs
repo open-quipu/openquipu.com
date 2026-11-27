@@ -193,7 +193,6 @@ export function recordDiagram(record, palette, { spread = false } = {}) {
     const placed = [...slots.values(), ...sleeveSlots.values()].reduce((max, slot) => Math.max(max, slot.cm * scale), 0)
     let unknown = Math.max(railLength, placed) + 12
     let lastGroup
-    let stemEdge = 0
     function rootPlacement(cord, knownSlots) {
       const slot = knownSlots.get(cord)
       if (slot) return { x: railStart + slot.cm * scale, uncertain: slot.estimated }
@@ -215,9 +214,7 @@ export function recordDiagram(record, palette, { spread = false } = {}) {
       if (spread && original > anchors.at(-1)[0]) anchors.push([original, x])
       previousGroup = group
       if (cord) {
-        const stem = spread ? x : Math.min(x + 14, Math.max(x, stemEdge + 2.1))
-        stemEdge = stem
-        branch(cord, x, 0, stem, uncertain || loose)
+        branch(cord, x, 0, x, uncertain || loose)
         if (spread) nextRoot += gap * laneCount(cord)
         continue
       }
