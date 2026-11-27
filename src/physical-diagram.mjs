@@ -74,9 +74,9 @@ function drawKnots(cord, x, y, length, direction, weight, horizontal = false) {
     const end = nonnegative(group.endCm) && group.endCm > group.startCm ? Math.min(length, group.endCm * scale) : position
     return knots.map((knot, i) => {
       const along = y + direction * (position + (end - position) * i / Math.max(1, knots.length - 1))
-      const spread = Math.min(2.3, 14 / Math.max(1, knots.length - 1))
+      const spread = Math.min(1.65, 10 / Math.max(1, knots.length - 1))
       const across = x + (end === position ? (i - (knots.length - 1) / 2) * spread : 0)
-      const r = Math.max(1.5, weight / 2)
+      const r = Math.max(1.05, weight * 0.56)
       if (knot.type === 'E' || knot.type === 'EE') {
         return circle(across - r * 0.55, along - r * 0.65, r * 0.78) + circle(across + r * 0.55, along + r * 0.65, r * 0.78)
       }
@@ -88,7 +88,7 @@ function drawKnots(cord, x, y, length, direction, weight, horizontal = false) {
           const [bx, by] = toPoint(across + r, along + (j - (turns - 1) / 2) * spacing)
           return `M${ax} ${ay}L${bx} ${by}`
         })
-        return `<path d="${lines.join('')}" fill="none" stroke="${ink}" stroke-width="0.95"/>`
+        return `<path d="${lines.join('')}" fill="none" stroke="${ink}" stroke-width="0.72"/>`
       }
       return circle(across, along, knot.type === 'S' ? r : r * 0.78)
     })
@@ -145,7 +145,7 @@ export function recordDiagram(record, palette) {
       )
       const length = (known ? cord.lengthCm : Math.max(5, lowerBound)) * scale
       if (!known || unknownJoin) estimated = true
-      const weight = measured(cord.thicknessMm) ? Math.max(0.8, Math.min(7, cord.thicknessMm * scale / 10)) : 1.65
+      const weight = measured(cord.thicknessMm) ? Math.max(0.55, Math.min(4.5, cord.thicknessMm * scale * 0.065)) : 0.95
       const end = start + direction * length
       const bend = Math.min(4, length * 0.25) * direction
       const first = cord.colors[0]
@@ -155,13 +155,13 @@ export function recordDiagram(record, palette) {
         strokes.push(`<path d="M${round(axis)} ${round(start)}Q${control} ${round(stem)} ${round(start + bend)}" fill="none" stroke="${color ?? neutral}" stroke-width="${round(weight)}"${unknownJoin ? ' stroke-dasharray="2 2"' : ''}/>`)
       }
       strokes.push(paint({ start, length, direction, across: stem, weight, item: cord, palette, fallback: color ?? neutral, dashed: !known }))
-      if (unknownJoin) marks.push(`<circle cx="${round(axis)}" cy="${round(start)}" r="1.5" fill="#f6f6f4" stroke="${neutral}" stroke-width="0.75"/>`)
+      if (unknownJoin) marks.push(`<circle cx="${round(axis)}" cy="${round(start)}" r="0.95" fill="#f6f6f4" stroke="${neutral}" stroke-width="0.5"/>`)
       for (const wrap of cord.wraps) {
         const wrapEnd = Math.min(length, (wrap.endCm > wrap.startCm ? wrap.endCm : wrap.startCm + (wrap.lengthCm || 0)) * scale)
         const wrapStart = wrap.startCm * scale
         if (nonnegative(wrap.startCm) && wrapEnd > wrapStart) {
           strokes.push(paint({ start: start + direction * wrapStart, length: wrapEnd - wrapStart, direction,
-            across: stem, weight: weight + 3, item: wrap, palette, fallback: primaryNeutral }))
+            across: stem, weight: weight + 2, item: wrap, palette, fallback: primaryNeutral }))
         }
       }
       marks.push(drawKnots(cord, stem, start, length, direction, weight))
@@ -202,7 +202,7 @@ export function recordDiagram(record, palette) {
       const { x, uncertain } = rootPlacement(sleeve, sleeveSlots)
       const members = rootCords.filter((cord) => cord.sleeveId === sleeve.id)
       const length = (measured(sleeve.lengthCm) ? sleeve.lengthCm : 4) * scale
-      const weight = Math.max(5, Math.min(18, 2 + members.length * 2))
+      const weight = Math.max(4, Math.min(14, 2 + members.length * 1.6))
       const direction = Math.sign(sleeve.level) || 1
       if (uncertain || !measured(sleeve.lengthCm)) estimated = true
       if (measured(sleeve.lengthCm)) lengthSamples++

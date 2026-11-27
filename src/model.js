@@ -46,7 +46,7 @@ function geometry(source) {
     const translateY = height / 2 - offset
     for (const path of group.querySelectorAll('path')) {
       const layer = Number(path.getAttribute('data-layer') ?? 0)
-      const thickness = Number(path.getAttribute('stroke-width')) * (1.25 + layer * 0.065)
+      const thickness = Number(path.getAttribute('stroke-width')) * (1 + layer * 0.065)
       const dash = path.getAttribute('stroke-dasharray')?.split(/\s+/).map(Number)
       const color = path.getAttribute('stroke')
       const phaseShift = Number(path.getAttribute('stroke-dashoffset') ?? 0)
