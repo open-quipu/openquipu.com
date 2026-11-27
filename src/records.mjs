@@ -1,3 +1,5 @@
+import { cordOrientations } from './orientation.mjs'
+
 function index(rows, key) {
   const groups = new Map()
   for (const row of rows) {
@@ -158,6 +160,12 @@ export function loadCollection(db) {
   }
   for (const entry of entries) {
     entry.count = entry.records.reduce((total, record) => total + record.cords.length, 0)
+    for (const record of entry.records) {
+      const directions = cordOrientations(record.cords)
+      for (const cord of record.cords) {
+        cord.orientation = directions.get(cord.cord_id) < 0 ? 'up' : 'down'
+      }
+    }
   }
   const palette = new Map(db.prepare('SELECT AS_COLOR_CD, R_DEC, G_DEC, B_DEC FROM okr_ascher_color_dc').all()
     .filter(({ R_DEC, G_DEC, B_DEC }) => [R_DEC, G_DEC, B_DEC].every((value) => Number.isFinite(value) && value >= 0 && value <= 1))

@@ -134,7 +134,7 @@ export function recordDiagram(record, palette) {
     function branch(cord, axis, start, stem, unknownJoin) {
       if (drawn.has(cord.cord_id)) throw new Error(`Repeated cord ${cord.cord_id} in ${record.id}`)
       drawn.add(cord.cord_id)
-      const direction = Math.sign(cord.okr_level)
+      const direction = cord.orientation === 'up' ? -1 : 1
       const known = measured(cord.lengthCm)
       if (known) lengthSamples++
       const descendants = children.get(cord.cord_id) ?? []

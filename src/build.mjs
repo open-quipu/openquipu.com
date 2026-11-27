@@ -65,7 +65,7 @@ const ogImage = await fingerprint('openquipu', 'png', await readFile('src/share.
 const license = await fingerprint('license', 'txt', await readFile('data/LICENSE'))
 const okrLicense = await fingerprint('license-okr', 'txt', await readFile('data/LICENSE-OKR.txt'))
 const assetsVersion = `${sourceCommit.slice(0, 8)}-${hash(Buffer.concat(await Promise.all(
-  ['physical-diagram', 'thumbnail', 'records'].map((file) => readFile(`src/${file}.mjs`)),
+  ['physical-diagram', 'thumbnail', 'records', 'orientation'].map((file) => readFile(`src/${file}.mjs`)),
 ))).slice(0, 10)}`
 for (const quipu of quipus) {
   const id = quipu.quipu_id
@@ -235,13 +235,14 @@ function cordTable(cords, lang) {
   const text = locales[lang]
   const rows = new Map(cords.map(({ cord_id }, i) => [cord_id, i + 1]))
   const measure = (value) => Number.isFinite(value) ? count(value, lang) : '—'
-  const headings = [text.cord, text.order, text.level, text.parent, text.length, text.attachment,
+  const headings = [text.cord, text.order, text.level, text.parent, text.orientation, text.length, text.attachment,
     text.thickness, text.material, text.color, text.knots, text.value]
   return `<details class="cord-data"><summary>${text.table}</summary>
     <div class="table-scroll" role="region" aria-label="${text.table}" tabindex="0"><table>
       <thead><tr>${headings.map((label) => `<th scope="col">${label}</th>`).join('')}</tr></thead>
       <tbody>${cords.map((cord) => `<tr><th scope="row" title="${escape(cord.cord_id)}">${rows.get(cord.cord_id)}</th>
         <td>${cord.recorded_order ?? '—'}</td><td>${cord.okr_level}</td><td>${rows.get(cord.parent_cord_id) ?? '—'}</td>
+        <td>${cord.orientation === 'up' ? text.up : text.down}${cord.classification ? ` · ${escape(cord.classification)}` : ''}</td>
         <td>${measure(cord.lengthCm)}</td><td>${measure(cord.attachCm)}</td><td>${measure(cord.thicknessMm)}</td>
         <td>${escape([cord.fiber, cord.twist, cord.termination].filter(Boolean).join(' · ') || '—')}</td>
         <td>${escape(cord.color_pattern || cord.colors.map((row) => row.label || row.codes.filter(Boolean).join('/')).filter(Boolean).join(' | ') || '—')}</td>

@@ -21,6 +21,8 @@ La visualización conserva las fichas QU y añade los registros KH que no tienen
 
 Cada plano enlaza sus datos JSON: cuerdas, uniones, intervalos de color, grupos de nudos y envolturas. Los valores fuera del rango de su propia cuerda se conservan en JSON aunque no se dibujen.
 
+Las cuerdas clasificadas como `T` o `TPA`, o con nivel negativo en OKR, se dibujan hacia arriba. Las subsidiarias siguen la orientación de la cuerda a la que se unen. El JSON y la tabla conservan el nivel original y distinguen la orientación usada en el dibujo.
+
 Para adoptar otro snapshot, reemplaza `data/quipus.sqlite` y actualiza el commit y la suma SHA-256 en `src/build.mjs`.
 
 La tipografía [Space Grotesk](https://github.com/floriankarsten/space-grotesk) se distribuye bajo la [SIL Open Font License](src/OFL-Space-Grotesk.txt).
