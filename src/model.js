@@ -1,6 +1,6 @@
 import {
   AmbientLight, Color, CylinderGeometry, DirectionalLight, InstancedMesh,
-  MeshStandardMaterial, Object3D, OrthographicCamera, Scene, SphereGeometry, Vector3, WebGLRenderer,
+  MeshStandardMaterial, Object3D, OrthographicCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
@@ -114,6 +114,12 @@ export function createModel(stage, source, onLost) {
   const up = new Vector3(0, 1, 0)
   const direction = new Vector3()
   const color = new Color()
+  const hsl = {}
+  function litColor(tint) {
+    if (tint === '#27201a') return color.set('#f4e4c7')
+    color.set(tint).getHSL(hsl, SRGBColorSpace)
+    return color.setHSL(hsl.h, hsl.s, 0.48 + hsl.l * 0.42, SRGBColorSpace)
+  }
   segments.forEach(([x, y, ex, ey, thickness, tint], i) => {
     direction.set(ex - x, ey - y, 0)
     const length = direction.length()
@@ -122,7 +128,7 @@ export function createModel(stage, source, onLost) {
     item.scale.set(thickness / 2, length + 0.03, thickness / 2)
     item.updateMatrix()
     tubes.setMatrixAt(i, item.matrix)
-    tubes.setColorAt(i, color.set(tint))
+    tubes.setColorAt(i, litColor(tint))
   })
   item.quaternion.identity()
   dots.forEach(([x, y, radius, tint], i) => {
@@ -130,7 +136,7 @@ export function createModel(stage, source, onLost) {
     item.scale.set(radius, radius, radius * 0.85)
     item.updateMatrix()
     knots.setMatrixAt(i, item.matrix)
-    knots.setColorAt(i, color.set(tint))
+    knots.setColorAt(i, litColor(tint))
   })
   scene.add(tubes, knots)
 

@@ -69,22 +69,37 @@ const ogImage = await fingerprint('openquipu', 'png', await readFile('src/share.
 const license = await fingerprint('license', 'txt', await readFile('data/LICENSE'))
 const okrLicense = await fingerprint('license-okr', 'txt', await readFile('data/LICENSE-OKR.txt'))
 const assetsVersion = `${sourceCommit.slice(0, 8)}-${hash(Buffer.concat(await Promise.all(
-  ['physical-diagram', 'thumbnail', 'records', 'orientation'].map((file) => readFile(`src/${file}.mjs`)),
+  ['physical-diagram', 'thumbnail', 'records', 'orientation', 'build'].map((file) => readFile(`src/${file}.mjs`)),
 ))).slice(0, 10)}`
+// Keep the recorded hues, but darken pale swatches for the light viewer canvas.
+const displayPalette = new Map([...palette].map(([code, hex]) => {
+  const channels = hex.slice(1).match(/../g).map((channel) => Number.parseInt(channel, 16))
+  const luminance = (rgb) => rgb.reduce((total, value, i) => {
+    const s = value / 255
+    return total + [0.2126, 0.7152, 0.0722][i] * (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4)
+  }, 0)
+  while ((luminance([241, 238, 231]) + 0.05) / (luminance(channels) + 0.05) < 4) {
+    channels.forEach((channel, i) => { channels[i] = Math.floor(channel * 0.96) })
+  }
+  return [code, `#${channels.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`]
+}))
 for (const quipu of quipus) {
   const id = quipu.quipu_id
   const thumb = `thumbs/${id}.${assetsVersion}.svg`
   quipu.image = asset(thumb)
-  await writeFile(join(output, 'assets', thumb), thumbnail(quipu.records, palette))
+  await writeFile(join(output, 'assets', thumb), thumbnail(quipu.records, displayPalette))
   for (const record of quipu.records.filter(({ source }) => source)) {
     const json = `records/${id}-${record.id}.${assetsVersion}.json`
     await writeFile(join(output, 'assets', json), JSON.stringify({ quipuId: id, ...record }))
     record.data = asset(json)
     if (renderable(record)) {
-      const { svg, ...diagram } = recordDiagram(record, palette)
+      const { svg } = recordDiagram(record, displayPalette)
       const file = `diagrams/${id}-${record.id}.${assetsVersion}.svg`
       await writeFile(join(output, 'assets', file), svg)
-      record.diagram = { ...diagram, path: asset(file) }
+      const { svg: spacedSvg, ...diagram } = recordDiagram(record, displayPalette, { spread: true })
+      const spaced = `diagrams/${id}-${record.id}.spread.${assetsVersion}.svg`
+      await writeFile(join(output, 'assets', spaced), spacedSvg)
+      record.diagram = { ...diagram, path: asset(spaced), measured: asset(file) }
     }
   }
 }
@@ -280,7 +295,7 @@ function detail(quipu, lang) {
             ${diagram.estimated ? `<p>${text.estimated}</p>` : ''}${diagram.hasDetached ? `<p>${text.detached}</p>` : ''}
             ${primary.some(({ lengthCm }) => lengthCm > 0) ? `<p>${text.primary}: ${primary.filter(({ lengthCm }) => lengthCm > 0).map(({ lengthCm }) => `${count(lengthCm, lang)} cm`).join(' · ')}</p>` : ''}
             ${condition ? `<p>${text.condition}: ${escape(condition)}</p>` : ''}
-            <div class="record-links"><a href="${diagram.path}">${text.openSvg} ↗</a><a href="${data}" download>${text.recordJson} ↓</a></div>
+            <div class="record-links"><a href="${diagram.path}">${text.openSvg} ↗</a><a href="${diagram.measured}">${text.measuredSvg} ↗</a><a href="${data}" download>${text.recordJson} ↓</a></div>
           </div>${cords.length ? cordTable(cords, lang) : ''}`
           : `<p class="empty">${text.noCords}${recordId !== id && byId.has(recordId) ? ` · <a href="${localized(lang, detailPath(recordId))}">${text.registryRecord} ${recordId} ↗</a>` : ''}${data ? ` · <a href="${data}" download>${text.recordJson} ↓</a>` : ''}</p>`}
       </section>`).join('')}

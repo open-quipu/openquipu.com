@@ -133,7 +133,7 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.45rem); letter-spacing: -.06em; }
   height: clamp(300px, 65vh, 660px);
   overflow: clip;
   background-color: #f1eee7;
-  background-image: radial-gradient(#c7bdb2 0.7px, transparent 0.7px);
+  background-image: radial-gradient(#d9d2c7 0.65px, transparent 0.65px);
   background-size: 18px 18px;
   cursor: grab;
   touch-action: none;

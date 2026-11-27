@@ -45,6 +45,14 @@ test('KH0002 matches the reference orientation in the measured SVG and gallery t
     assert.deepEqual([...verticalsInDrawing].filter((span) => span.startsWith('0:-')), ['0:-252', '0:-80'])
     assert.ok(verticalsInDrawing.has('-148:-212'))
     assert.ok(verticalsInDrawing.has('0:244'))
+    const spaced = recordDiagram(record, palette, { spread: true }).svg
+    const axes = new Set([...spaced.matchAll(/d="M([\d.]+) (-?[\d.]+)L\1 (-?[\d.]+)"/g)]
+      .map(([, x]) => Number(x)))
+    const sortedAxes = [...axes].sort((a, b) => a - b)
+    assert.equal(sortedAxes.length, 31)
+    assert.ok(sortedAxes.every((x, i) => i === 0 || x - sortedAxes[i - 1] >= 13))
+    assert.doesNotMatch(spaced, />10 cm</)
+    assert.match(svg, />10 cm</)
     const preview = thumbnail([record], palette)
     const verticals = [...preview.matchAll(/M[\d.]+ ([\d.]+)V([\d.]+)/g)]
     assert.equal(verticals.length, 14)

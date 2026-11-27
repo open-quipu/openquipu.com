@@ -1,5 +1,5 @@
 const scale = 8
-const neutral = '#8a8176'
+const neutral = '#71675d'
 const primaryNeutral = '#625549'
 const ink = '#27201a'
 const round = (value) => Math.round(value * 100) / 100
@@ -21,14 +21,14 @@ function drawColor(start, end, across, horizontal, weight, swatches, dashed = fa
   }).join('')
 }
 
-function paint({ start, length, direction = 1, across, weight, item, palette, horizontal = false, fallback = neutral, dashed = false }) {
+function paint({ start, length, direction = 1, across, weight, item, palette, horizontal = false, fallback = neutral, dashed = false, project = (x) => x }) {
   const ranges = item.colors ?? []
   const color = (row) => codeColors(row.codes, palette)
   const intervals = ranges.filter((range) => nonnegative(range.startCm) && range.endCm > range.startCm)
   const simple = !intervals.length && ranges.length === 1 ? color(ranges[0]) : []
   const base = simple.length ? simple : [intervals.length ? neutral : fallback]
   const span = (from, to, colors, broken = false, layer = 0) => drawColor(
-    start + direction * from, start + direction * to, across, horizontal, weight, colors, broken, layer,
+    project(start + direction * from), project(start + direction * to), across, horizontal, weight, colors, broken, layer,
   )
   return span(0, length, base, dashed) + intervals.map((range) => {
     const from = range.startCm * scale
@@ -61,8 +61,8 @@ function attachmentSlots(roots, groups, railLength) {
   return result
 }
 
-function drawKnots(cord, x, y, length, direction, weight, horizontal = false) {
-  const toPoint = (across, along) => (horizontal ? [along, across] : [across, along]).map(round)
+function drawKnots(cord, x, y, length, direction, weight, horizontal = false, project = (x) => x) {
+  const toPoint = (across, along) => (horizontal ? [project(along), across] : [across, along]).map(round)
   const circle = (across, along, r) => {
     const [cx, cy] = toPoint(across, along)
     return `<circle cx="${cx}" cy="${cy}" r="${round(r)}" fill="${ink}"/>`
@@ -95,7 +95,7 @@ function drawKnots(cord, x, y, length, direction, weight, horizontal = false) {
   }).join('')
 }
 
-export function recordDiagram(record, palette) {
+export function recordDiagram(record, palette, { spread = false } = {}) {
   const nodes = new Map(record.cords.map((cord) => [cord.cord_id, cord]))
   const drawn = new Set()
   const children = new Map()
@@ -113,6 +113,14 @@ export function recordDiagram(record, palette) {
       if (!roots.has(id)) roots.set(id, [])
       roots.get(id).push(cord)
     } else detached.push(cord)
+  }
+  const gap = 13
+  const lanes = new Map()
+  function laneCount(cord) {
+    if (!lanes.has(cord)) {
+      lanes.set(cord, 1 + (children.get(cord.cord_id) ?? []).reduce((sum, child) => sum + laneCount(child), 0))
+    }
+    return lanes.get(cord)
   }
 
   let width = 110
@@ -166,13 +174,15 @@ export function recordDiagram(record, palette) {
       }
       marks.push(drawKnots(cord, stem, start, length, direction, weight))
       reach(stem, end)
+      let nextLane = stem + gap
       descendants.forEach((child, i) => {
         const group = groups.get(child.groupId)
         const reported = measured(child.attachCm) ? child.attachCm : groupHasPosition(group) ? group.startCm : null
         const measuredJoin = reported != null && reported * scale <= length
         const along = measuredJoin ? reported * scale : length * (0.26 + 0.58 * (i + 1) / (descendants.length + 1))
         const side = i % 2 ? -1 : 1
-        const target = Math.max(13, stem + side * (6 + Math.floor(i / 2) * 4))
+        const target = spread ? nextLane : Math.max(13, stem + side * (6 + Math.floor(i / 2) * 4))
+        if (spread) nextLane += gap * laneCount(child)
         branch(child, stem, start + direction * along, target, !measuredJoin)
       })
     }
@@ -192,45 +202,70 @@ export function recordDiagram(record, palette) {
       unknown += 8
       return { x: railStart + unknown, uncertain: true }
     }
-    for (const cord of rootCords.filter((cord) => !sleeveIds.has(cord.sleeveId))) {
-      const { x, uncertain } = rootPlacement(cord, slots)
-      const stem = Math.min(x + 14, Math.max(x, stemEdge + 2.1))
-      stemEdge = stem
-      branch(cord, x, 0, stem, uncertain || loose)
-    }
-    for (const sleeve of sleeves) {
-      const { x, uncertain } = rootPlacement(sleeve, sleeveSlots)
+    const placements = rootCords.filter((cord) => !sleeveIds.has(cord.sleeveId))
+      .map((cord) => ({ cord, ...rootPlacement(cord, slots), group: cord.groupId }))
+    placements.push(...sleeves.map((sleeve) => ({ sleeve, ...rootPlacement(sleeve, sleeveSlots), group: sleeve.groupId })))
+    if (spread) placements.sort((a, b) => a.x - b.x)
+    let nextRoot = railStart + gap
+    let previousGroup
+    const anchors = [[railStart, railStart]]
+    for (const { cord, sleeve, x: original, uncertain, group } of placements) {
+      if (spread && previousGroup != null && group !== previousGroup) nextRoot += gap
+      const x = spread ? nextRoot : original
+      if (spread && original > anchors.at(-1)[0]) anchors.push([original, x])
+      previousGroup = group
+      if (cord) {
+        const stem = spread ? x : Math.min(x + 14, Math.max(x, stemEdge + 2.1))
+        stemEdge = stem
+        branch(cord, x, 0, stem, uncertain || loose)
+        if (spread) nextRoot += gap * laneCount(cord)
+        continue
+      }
       const members = rootCords.filter((cord) => cord.sleeveId === sleeve.id)
       const length = (measured(sleeve.lengthCm) ? sleeve.lengthCm : 4) * scale
       const weight = Math.max(4, Math.min(14, 2 + members.length * 1.6))
       const direction = Math.sign(sleeve.level) || 1
       if (uncertain || !measured(sleeve.lengthCm)) estimated = true
       if (measured(sleeve.lengthCm)) lengthSamples++
+      let memberLane = x
       for (const [i, cord] of members.entries()) {
         // A sleeve encloses the roots; their measured length includes the wrapped portion.
-        const stem = x + (i - (members.length - 1) / 2) * 2.1
+        const stem = spread ? memberLane : x + (i - (members.length - 1) / 2) * 2.1
         branch(cord, x, 0, stem, uncertain)
+        if (spread) memberLane += laneCount(cord) * gap
       }
       strokes.push(paint({ start: 0, length, direction, across: x, weight, item: sleeve, palette,
         fallback: primaryNeutral, dashed: !measured(sleeve.lengthCm) }))
       reach(x + weight / 2, direction * length)
+      if (spread) nextRoot = Math.max(x + gap * 2, memberLane + gap)
     }
     let rail = ''
     if (!loose) {
       const railEnd = railStart + Math.max(railLength, placed, unknown - 12)
       const endMeasured = railStart + railLength
+      const finalAnchor = nextRoot
+      if (spread) anchors.push([Math.max(railEnd, anchors.at(-1)[0] + 1), finalAnchor])
+      const project = (position) => {
+        if (!spread) return position
+        const index = anchors.findIndex(([from]) => from >= position)
+        if (index <= 0) return anchors[0][1]
+        const [a, x] = anchors[index - 1]
+        const [b, y] = anchors[index]
+        return x + (y - x) * (position - a) / (b - a)
+      }
+      const displayEnd = spread ? nextRoot : railEnd
       if (railEnd > endMeasured) {
-        rail += drawColor(endMeasured, railEnd, 0, true, 2.2, [primaryNeutral], true)
+        rail += drawColor(project(endMeasured), displayEnd, 0, true, 2.2, [primaryNeutral], true)
         estimated = true
       }
       if (railLength) {
         const weight = measured(main?.thicknessMm) ? Math.max(2.2, Math.min(9, main.thicknessMm * scale / 10)) : 3.4
         rail += paint({ start: railStart, length: railLength, across: 0, weight, item: main,
-          palette, horizontal: true, fallback: primaryNeutral })
-        marks.push(drawKnots(main, 0, railStart, railLength, 1, weight, true))
+          palette, horizontal: true, fallback: primaryNeutral, project })
+        marks.push(drawKnots(main, 0, railStart, railLength, 1, weight, true, project))
       }
       if (main?.connectedTo) rail += `<circle cx="${railStart}" cy="0" r="3" stroke="${ink}" fill="none"/>`
-      reach(railEnd, 0)
+      reach(displayEnd, 0)
     }
     layers.push(`<g transform="translate(0 ${round(offset - top)})">${strokes.join('')}${rail}${marks.join('')}</g>`)
     width = Math.max(width, right)
@@ -248,7 +283,7 @@ export function recordDiagram(record, palette) {
   if (unassignedSleeves.length) chart(null, [], unassignedSleeves)
   if (detached.length) chart(null, detached, [], true)
   if (drawn.size !== nodes.size) throw new Error(`Diagram for ${record.id} omitted ${nodes.size - drawn.size} cords`)
-  if (lengthSamples) {
+  if (lengthSamples && !spread) {
     layers.push(`<path d="M26 ${offset}h80m0 -3v6m-80 -6v6" stroke="${ink}" fill="none"/><text x="26" y="${offset + 14}" font-family="sans-serif" font-size="10" fill="${ink}">10 cm</text>`)
   }
   const height = Math.ceil(offset + (lengthSamples ? 25 : 0))
