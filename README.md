@@ -15,9 +15,11 @@ El sitio se genera en `dist/`. Sirve las páginas `.html` con URLs limpias, como
 
 ## Datos
 
-La compilación usa el SQLite de Open Quipu fijado al commit [`6adc724`](https://github.com/open-quipu/quipus/tree/6adc7249e6f566ddb2ca55ac7d2490bb3fda6f05). El archivo se distribuye bajo la [licencia MIT de Open Quipu](data/LICENSE) y conserva el [aviso de licencia original de OKR](data/LICENSE-OKR.txt). Fuente original: [Open Khipu Repository 2.1.0](https://doi.org/10.5281/zenodo.18025748).
+La compilación usa la edición grande de Open Quipu (`large/quipus.sqlite`), fijada al commit [`455efc4`](https://github.com/open-quipu/quipus/tree/455efc485496bf5e0836119e5806ad2c9ce881e8). El archivo se distribuye bajo la [licencia MIT de Open Quipu](data/LICENSE) y conserva el [aviso de licencia original de OKR](data/LICENSE-OKR.txt). Fuente original: [Open Khipu Repository 2.1.0](https://doi.org/10.5281/zenodo.18025748).
 
-Los SVG son diagramas esquemáticos, no reconstrucciones métricas. El orden usa el ordinal de la fuente, las ramas usan la relación de parentesco documentada y los colores se aproximan con la [carta Ascher/Brezine](https://www.khipufieldguide.com/sketchbook/brezine_colors.html). Se enlazan las fotografías del Khipu Field Guide cuando están disponibles.
+La visualización conserva las fichas QU y añade los registros KH que no tienen una asignación curada. Los SVG usan una escala de 8 unidades por centímetro para medidas válidas. Cuando solo se conocen los extremos de un grupo, las uniones individuales se distribuyen dentro de ese intervalo. Las longitudes sin una medida válida son discontinuas; los círculos huecos indican uniones aproximadas. Los símbolos de los nudos y colores representan los datos registrados, no una réplica fotográfica. Se enlazan las fotografías del Khipu Field Guide cuando están disponibles.
+
+Cada plano enlaza sus datos JSON: cuerdas, uniones, intervalos de color, grupos de nudos y envolturas. Los valores fuera del rango de su propia cuerda se conservan en JSON aunque no se dibujen.
 
 Para adoptar otro snapshot, reemplaza `data/quipus.sqlite` y actualiza el commit y la suma SHA-256 en `src/build.mjs`.
 

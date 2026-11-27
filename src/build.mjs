@@ -3,12 +3,14 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { recordDiagram, thumbnail } from './diagram.mjs'
+import { recordDiagram } from './physical-diagram.mjs'
+import { thumbnail } from './thumbnail.mjs'
+import { loadCollection } from './records.mjs'
 import { locales } from './text.mjs'
 import { researchSection, searchInput } from './ui.jsx'
 
 const origin = 'https://openquipu.com'
-const sourceCommit = '6adc7249e6f566ddb2ca55ac7d2490bb3fda6f05'
+const sourceCommit = '455efc485496bf5e0836119e5806ad2c9ce881e8'
 const organization = 'https://github.com/open-quipu'
 const repository = `${organization}/quipus`
 const dataSource = `${repository}/tree/${sourceCommit}`
@@ -30,27 +32,19 @@ const catalogPath = (page) => page === 1 ? '/' : `/page/${page}`
 const asset = (file) => `/assets/${file}`
 
 const checksum = hash(await readFile(database))
-if (checksum !== '446bbef0b43598f6a2518fae40732e12365393d838e6bd0d9cfcd1f8aafa85b4') {
+if (checksum !== '0bc8c303f72bf0fd4dd5c714f5283499e906ab11b8f007e3daaf20ac153d6fd5') {
   throw new Error('Database checksum does not match the pinned Open Quipu snapshot.')
 }
 
 const db = new DatabaseSync(database, { readOnly: true })
-const quipus = db.prepare('SELECT * FROM quipu ORDER BY quipu_id').all().map((row) => ({
-  ...row,
-  records: JSON.parse(row.okr_ids).map((id) => ({ id, cords: [] })),
-  count: 0,
-}))
-const cordRows = db.prepare('SELECT * FROM cord ORDER BY quipu_id, record_index, recorded_order, cord_id').all()
+const { entries: quipus, palette, registryCount } = loadCollection(db)
 db.close()
 const byId = new Map(quipus.map((quipu) => [quipu.quipu_id, quipu]))
-for (const cord of cordRows) {
-  const quipu = byId.get(cord.quipu_id)
-  quipu.records[cord.record_index - 1].cords.push(cord)
-  quipu.count++
-}
+const cordCount = quipus.reduce((total, entry) => total + entry.count, 0)
+const renderable = (record) => record.cords.length || record.primary?.some(({ lengthCm }) => lengthCm > 0) || record.sleeves?.length
 const pageCount = Math.ceil(quipus.length / itemsPerPage)
 await rm(output, { recursive: true, force: true })
-for (const dir of ['assets', 'assets/diagrams', 'assets/thumbs', ...languages.flatMap((lang) => [
+for (const dir of ['assets', 'assets/diagrams', 'assets/records', 'assets/thumbs', ...languages.flatMap((lang) => [
   localized(lang, '/quipus').slice(1), localized(lang, '/page').slice(1),
 ])]) {
   await mkdir(join(output, dir), { recursive: true })
@@ -70,17 +64,24 @@ const icon = await fingerprint('icon', 'svg', await readFile('src/icon.svg'))
 const ogImage = await fingerprint('openquipu', 'png', await readFile('src/share.png'))
 const license = await fingerprint('license', 'txt', await readFile('data/LICENSE'))
 const okrLicense = await fingerprint('license-okr', 'txt', await readFile('data/LICENSE-OKR.txt'))
-const assetsVersion = `${sourceCommit.slice(0, 8)}-${hash(await readFile('src/diagram.mjs')).slice(0, 10)}`
+const assetsVersion = `${sourceCommit.slice(0, 8)}-${hash(Buffer.concat(await Promise.all(
+  ['physical-diagram', 'thumbnail', 'records'].map((file) => readFile(`src/${file}.mjs`)),
+))).slice(0, 10)}`
 for (const quipu of quipus) {
   const id = quipu.quipu_id
   const thumb = `thumbs/${id}.${assetsVersion}.svg`
   quipu.image = asset(thumb)
-  await writeFile(join(output, 'assets', thumb), thumbnail(quipu.records.map((record) => record.cords)))
-  for (const record of quipu.records.filter(({ cords }) => cords.length)) {
-    const { svg, ...diagram } = recordDiagram(record.cords)
-    const file = `diagrams/${id}-${record.id}.${assetsVersion}.svg`
-    await writeFile(join(output, 'assets', file), svg)
-    record.diagram = { ...diagram, path: asset(file) }
+  await writeFile(join(output, 'assets', thumb), thumbnail(quipu.records, palette))
+  for (const record of quipu.records.filter(({ source }) => source)) {
+    const json = `records/${id}-${record.id}.${assetsVersion}.json`
+    await writeFile(join(output, 'assets', json), JSON.stringify({ quipuId: id, ...record }))
+    record.data = asset(json)
+    if (renderable(record)) {
+      const { svg, ...diagram } = recordDiagram(record, palette)
+      const file = `diagrams/${id}-${record.id}.${assetsVersion}.svg`
+      await writeFile(join(output, 'assets', file), svg)
+      record.diagram = { ...diagram, path: asset(file) }
+    }
   }
 }
 
@@ -188,7 +189,7 @@ function gallery(lang, page) {
     ? `<section class="hero"><div>
         <p class="eyebrow"><span class="dot"></span>${text.archive}</p>
         <h1>${text.title}</h1><p class="intro">${text.intro}</p>
-        <p class="counts">${count(quipus.length, lang)} ${text.inventory}<span aria-hidden="true">/</span>${count(cordRows.length, lang)} ${text.cords}</p>
+        <p class="counts">${count(quipus.length, lang)} ${text.inventory}<span aria-hidden="true">/</span>${count(cordCount, lang)} ${text.cords}</p>
       </div><a class="hero-diagram" href="${localized(lang, detailPath(featured.quipu_id))}">
         <img src="${heroImage.path}" width="${heroImage.width}" height="${heroImage.height}" alt="" fetchpriority="high">
         <span>${featured.quipu_id} <span aria-hidden="true">↗</span></span>
@@ -197,8 +198,9 @@ function gallery(lang, page) {
   const pageTitle = page === 1 ? text.title : `${text.title} · ${text.page} ${page}`
   const research = page === 1 ? researchSection({
     text, organization, repository, dataSource, sourceCommit, upstream,
-    sqlite: `${rawData}/quipus.sqlite`,
-    csv: `${rawData}/cords.csv`,
+    registryCount: count(registryCount, lang),
+    sqlite: `${rawData}/large/quipus.sqlite`,
+    csv: `${dataSource}/large/csv`,
   }) : ''
   return layout({
     lang, path, title: `${pageTitle} | Open Quipu`, description: page === 1 ? text.intro : `${pageTitle}. ${text.intro}`,
@@ -232,12 +234,19 @@ ${research}`,
 function cordTable(cords, lang) {
   const text = locales[lang]
   const rows = new Map(cords.map(({ cord_id }, i) => [cord_id, i + 1]))
+  const measure = (value) => Number.isFinite(value) ? count(value, lang) : '—'
+  const headings = [text.cord, text.order, text.level, text.parent, text.length, text.attachment,
+    text.thickness, text.material, text.color, text.knots, text.value]
   return `<details class="cord-data"><summary>${text.table}</summary>
     <div class="table-scroll" role="region" aria-label="${text.table}" tabindex="0"><table>
-      <thead><tr>${[text.cord, text.order, text.level, text.parent, text.color, text.value].map((label) => `<th scope="col">${label}</th>`).join('')}</tr></thead>
+      <thead><tr>${headings.map((label) => `<th scope="col">${label}</th>`).join('')}</tr></thead>
       <tbody>${cords.map((cord) => `<tr><th scope="row" title="${escape(cord.cord_id)}">${rows.get(cord.cord_id)}</th>
         <td>${cord.recorded_order ?? '—'}</td><td>${cord.okr_level}</td><td>${rows.get(cord.parent_cord_id) ?? '—'}</td>
-        <td>${escape(cord.color_pattern || '—')}</td><td>${cord.total_value ?? text.values[cord.value_status]}</td></tr>`).join('')}</tbody>
+        <td>${measure(cord.lengthCm)}</td><td>${measure(cord.attachCm)}</td><td>${measure(cord.thicknessMm)}</td>
+        <td>${escape([cord.fiber, cord.twist, cord.termination].filter(Boolean).join(' · ') || '—')}</td>
+        <td>${escape(cord.color_pattern || cord.colors.map((row) => row.label || row.codes.filter(Boolean).join('/')).filter(Boolean).join(' | ') || '—')}</td>
+        <td>${count(cord.knotGroups.reduce((sum, group) => sum + (group.knots.length || group.count || 0), 0), lang)}</td>
+        <td>${cord.total_value ?? text.values[cord.value_status] ?? '—'}</td></tr>`).join('')}</tbody>
     </table></div>
   </details>`
 }
@@ -254,14 +263,19 @@ function detail(quipu, lang) {
     body: `<article class="detail">
       <a class="back" href="${localized(lang, '/')}">← ${text.back}</a>
       <div class="detail-head"><div><p class="eyebrow">${text.quipu}</p><h1>${id}</h1><p class="counts">${stats}</p></div>
-      <dl>${[[text.alias, quipu.alias], [text.museum, quipu.museum], [text.provenance, quipu.provenance], ['OKR', quipu.records.map(({ id: recordId }) => recordId).join(' · ')]].filter(([, value]) => value).map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl></div>
+      <dl>${[[text.alias, quipu.alias], [text.museum, quipu.museum], [text.accession, quipu.accession], [text.provenance, quipu.provenance], ['OKR', quipu.records.map(({ id: recordId }) => recordId).join(' · ')]].filter(([, value]) => value).map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl></div>
       <h2>${text.diagram}</h2>
-      ${quipu.count ? `<p class="method">${text.method}${quipu.records.some(({ diagram }) => diagram?.hasDetached) ? ` ${text.detached}` : ''}</p>` : ''}
-      ${quipu.records.map(({ diagram, cords, id: recordId }, i) => `<section class="record">
+      ${quipu.records.some(({ diagram }) => diagram) ? `<p class="method">${text.method}</p>` : ''}
+      ${quipu.records.map(({ diagram, data, cords, id: recordId, condition, primary }, i) => `<section class="record">
         <div class="record-head"><h3>${recordId}</h3>${diagram ? `<span>${number(cords.length, text.cord.toLowerCase(), text.cords, lang)}</span>` : ''}</div>
         ${diagram ? `<div class="diagram-scroll" role="region" aria-label="${text.diagram} · ${recordId}" tabindex="0"><img src="${diagram.path}" width="${diagram.width}" height="${diagram.height}" alt="${text.diagram} · ${recordId}"${i ? ' loading="lazy"' : ''}></div>
-          <p class="hint">${text.scroll}</p>${cordTable(cords, lang)}`
-          : `<p class="empty">${text.noCords}</p>`}
+          <div class="record-meta"><p>${text.scroll}</p>
+            ${diagram.estimated ? `<p>${text.estimated}</p>` : ''}${diagram.hasDetached ? `<p>${text.detached}</p>` : ''}
+            ${primary.some(({ lengthCm }) => lengthCm > 0) ? `<p>${text.primary}: ${primary.filter(({ lengthCm }) => lengthCm > 0).map(({ lengthCm }) => `${count(lengthCm, lang)} cm`).join(' · ')}</p>` : ''}
+            ${condition ? `<p>${text.condition}: ${escape(condition)}</p>` : ''}
+            <div class="record-links"><a href="${diagram.path}">${text.openSvg} ↗</a><a href="${data}" download>${text.recordJson} ↓</a></div>
+          </div>${cords.length ? cordTable(cords, lang) : ''}`
+          : `<p class="empty">${text.noCords}${recordId !== id && byId.has(recordId) ? ` · <a href="${localized(lang, detailPath(recordId))}">${text.registryRecord} ${recordId} ↗</a>` : ''}${data ? ` · <a href="${data}" download>${text.recordJson} ↓</a>` : ''}</p>`}
       </section>`).join('')}
       ${quipu.image_url ? `<a class="reference" href="${escape(quipu.image_url)}">${text.reference} ↗</a>` : ''}
     </article>`,
@@ -285,5 +299,5 @@ await writeFile(join(output, '404.html'), layout({
 }))
 await writeFile(join(output, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${routes.join('\n')}\n</urlset>`)
 await writeFile(join(output, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`)
-await writeFile(join(output, 'data-credits.txt'), `Open Quipu\n${dataSource}\nOpen Khipu Repository 2.1.0: https://doi.org/10.5281/zenodo.18025748\nLicenses: ${origin + license}\n${origin + okrLicense}\n`)
-console.log(`Generated ${routes.length} pages from ${quipus.length} quipus and ${cordRows.length} cords.`)
+await writeFile(join(output, 'data-credits.txt'), `Open Quipu · Large edition\n${dataSource}\nOpen Khipu Repository 2.1.0: ${upstream}\nLicenses: ${origin + license}\n${origin + okrLicense}\n`)
+console.log(`Generated ${routes.length} pages from ${quipus.length} entries and ${cordCount} cords.`)

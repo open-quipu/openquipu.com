@@ -54,7 +54,7 @@ export function searchInput(placeholder) {
     autoComplete="off" aria-controls="search-results" />)
 }
 
-export function researchSection({ text, repository, dataSource, sourceCommit, sqlite, csv, organization, upstream }) {
+export function researchSection({ text, repository, dataSource, sourceCommit, sqlite, csv, organization, upstream, registryCount }) {
   return renderToStaticMarkup(
     <section className="research" id="research" aria-labelledby="research-title">
       <div className="research-intro">
@@ -69,7 +69,7 @@ export function researchSection({ text, repository, dataSource, sourceCommit, sq
           <h3 data-slot="card-title" className="repo-title">open-quipu/quipus</h3>
         </CardHeader>
         <CardContent>
-          <p data-slot="card-description" className="repo-description">{text.repository}</p>
+          <p data-slot="card-description" className="repo-description">{text.repository.replace('{registry}', registryCount)}</p>
           <p className="repo-provenance">
             {text.basedOn} <a href={upstream}>Open Khipu Repository 2.1.0</a>.
             {' '}{text.snapshot} <a href={dataSource}><code>{sourceCommit.slice(0, 7)}</code></a>.

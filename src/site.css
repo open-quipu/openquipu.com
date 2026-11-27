@@ -112,16 +112,18 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.45rem); letter-spacing: -.06em; }
 .detail-head .counts { margin-top: 12px; }
 .detail-head dl { display: grid; gap: 8px; }
 .detail-head dl div { display: grid; grid-template-columns: minmax(98px, auto) 1fr; gap: 8px 12px; font-size: .92rem; }
-.detail-head dt, .method, .hint { color: var(--muted); }
+.detail-head dt, .method, .record-meta { color: var(--muted); }
 .detail-head dd { overflow-wrap: anywhere; }
 .method { margin-top: 8px; max-width: 75ch; line-height: 1.5; }
 .record { margin-top: 16px; border: 1px solid var(--line); }
 .record-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 14px; }
-.record-head span, .hint { font-size: .82rem; }
+.record-head span, .record-meta { font-size: .82rem; }
 .record-head h3 { font: .86rem ui-monospace, monospace; }
-.diagram-scroll { overflow-x: auto; display: flex; align-items: center; min-height: 220px; background: var(--canvas); border-block: 1px solid var(--line); }
-.diagram-scroll img { flex-shrink: 0; margin-inline: auto; min-width: min(100%, 360px); height: auto; }
-.hint { padding: 9px 14px; }
+.diagram-scroll { overflow: auto; display: flex; align-items: flex-start; min-height: 160px; max-height: 70vh; background: var(--canvas); border-block: 1px solid var(--line); }
+.diagram-scroll img { flex-shrink: 0; margin-inline: auto; height: auto; }
+.record-meta { display: grid; gap: 5px; padding: 12px 14px; }
+.record-links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 3px; }
+.record-links a { text-underline-offset: 3px; }
 .empty { padding: 20px 14px; background: var(--canvas); color: var(--muted); }
 .cord-data { border-top: 1px solid var(--line); }
 .cord-data summary { padding: 12px 14px; cursor: pointer; }
@@ -129,6 +131,7 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.45rem); letter-spacing: -.06em; }
 table { border-collapse: collapse; width: 100%; font-size: .83rem; }
 th, td { padding: 8px 12px; border-top: 1px solid var(--line); text-align: left; }
 thead { position: sticky; top: 0; background: var(--canvas); }
+thead th { white-space: nowrap; }
 .reference { margin-top: 12px; }
 @media (max-width: 850px) {
   .quipu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
