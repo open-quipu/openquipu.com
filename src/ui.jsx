@@ -1,0 +1,86 @@
+import React from 'react'
+import { Slot } from '@radix-ui/react-slot'
+import { cva } from 'class-variance-authority'
+import { clsx } from 'clsx'
+import { twMerge } from 'tailwind-merge'
+import { renderToStaticMarkup } from 'react-dom/server'
+
+// shadcn/ui new-york-v4 primitives, with the variants used by this site.
+const cn = (...inputs) => twMerge(clsx(inputs))
+
+const buttonVariants = cva(
+  'inline-flex min-h-11 w-fit items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium no-underline focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
+  {
+    variants: {
+      variant: {
+        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
+        outline: 'border border-border bg-background hover:bg-accent hover:text-accent-foreground',
+      },
+    },
+    defaultVariants: { variant: 'default' },
+  },
+)
+
+function Button({ asChild, variant, className, ...props }) {
+  const Component = asChild ? Slot : 'button'
+  return <Component data-slot="button" className={cn(buttonVariants({ variant }), className)} {...props} />
+}
+
+function Input({ className, ...props }) {
+  return <input data-slot="input" className={cn(
+    'min-h-11 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1 text-base placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
+    className,
+  )} {...props} />
+}
+
+function Card({ className, ...props }) {
+  return <div data-slot="card" className={cn('flex flex-col gap-5 rounded-xl border border-border bg-card py-6 text-card-foreground', className)} {...props} />
+}
+
+function CardHeader(props) {
+  return <div data-slot="card-header" className="grid auto-rows-min gap-2 px-6" {...props} />
+}
+
+function CardContent(props) {
+  return <div data-slot="card-content" className="px-6" {...props} />
+}
+
+function CardFooter(props) {
+  return <div data-slot="card-footer" className="flex flex-wrap items-center gap-2 px-6" {...props} />
+}
+
+export function searchInput(placeholder) {
+  return renderToStaticMarkup(<Input id="search" name="q" type="search" placeholder={placeholder}
+    autoComplete="off" aria-controls="search-results" />)
+}
+
+export function researchSection({ text, repository, dataSource, sourceCommit, sqlite, csv, organization, upstream }) {
+  return renderToStaticMarkup(
+    <section className="research" id="research" aria-labelledby="research-title">
+      <div className="research-intro">
+        <h2 id="research-title">{text.about}</h2>
+        <p>{text.mission}</p>
+        <p>{text.approach}</p>
+        <a className="research-link" href={organization}>{text.organization} <span aria-hidden="true">↗</span></a>
+      </div>
+      <Card className="repository">
+        <CardHeader>
+          <p className="repo-label">{text.dataRepository}</p>
+          <h3 data-slot="card-title" className="repo-title">open-quipu/quipus</h3>
+        </CardHeader>
+        <CardContent>
+          <p data-slot="card-description" className="repo-description">{text.repository}</p>
+          <p className="repo-provenance">
+            {text.basedOn} <a href={upstream}>Open Khipu Repository 2.1.0</a>.
+            {' '}{text.snapshot} <a href={dataSource}><code>{sourceCommit.slice(0, 7)}</code></a>.
+          </p>
+        </CardContent>
+        <CardFooter>
+          <Button asChild><a href={repository}>{text.viewRepository} <span aria-hidden="true">↗</span></a></Button>
+          <Button asChild variant="outline"><a href={sqlite}>{text.sqliteFile}</a></Button>
+          <Button asChild variant="outline"><a href={csv}>{text.csvFile}</a></Button>
+        </CardFooter>
+      </Card>
+    </section>,
+  )
+}

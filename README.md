@@ -4,9 +4,10 @@ Visualizador estático del archivo de [Open Quipu](https://github.com/open-quipu
 
 ## Desarrollo
 
-Requiere Node.js 24. No hay dependencias de npm ni servicios de ejecución.
+Requiere Node.js 24. Los componentes de shadcn/ui se renderizan a HTML durante la compilación y Tailwind genera su CSS. No se envía React al navegador.
 
 ```sh
+npm ci
 npm run build
 ```
 
@@ -21,3 +22,5 @@ Los SVG son diagramas esquemáticos, no reconstrucciones métricas. El orden usa
 Para adoptar otro snapshot, reemplaza `data/quipus.sqlite` y actualiza el commit y la suma SHA-256 en `src/build.mjs`.
 
 La tipografía [Space Grotesk](https://github.com/floriankarsten/space-grotesk) se distribuye bajo la [SIL Open Font License](src/OFL-Space-Grotesk.txt).
+
+Los componentes de `src/ui.jsx` se adaptaron del [registro de shadcn/ui](https://ui.shadcn.com/docs/components) ([MIT](src/LICENSE-shadcn.txt)).

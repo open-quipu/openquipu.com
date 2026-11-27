@@ -1,14 +1,20 @@
 import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { recordDiagram, thumbnail } from './diagram.mjs'
 import { locales } from './text.mjs'
+import { researchSection, searchInput } from './ui.jsx'
 
 const origin = 'https://openquipu.com'
 const sourceCommit = '6adc7249e6f566ddb2ca55ac7d2490bb3fda6f05'
-const dataSource = `https://github.com/open-quipu/quipus/tree/${sourceCommit}`
-const codeSource = 'https://github.com/open-quipu/openquipu.com'
+const organization = 'https://github.com/open-quipu'
+const repository = `${organization}/quipus`
+const dataSource = `${repository}/tree/${sourceCommit}`
+const rawData = `https://raw.githubusercontent.com/open-quipu/quipus/${sourceCommit}`
+const upstream = 'https://doi.org/10.5281/zenodo.18025748'
+const codeSource = `${organization}/openquipu.com`
 const database = 'data/quipus.sqlite'
 const output = 'dist'
 const itemsPerPage = 24
@@ -56,7 +62,7 @@ async function fingerprint(name, extension, contents) {
   return asset(file)
 }
 
-const stylesheet = await fingerprint('site', 'css', await readFile('src/site.css'))
+const stylesheet = await fingerprint('site', 'css', execFileSync('tailwindcss', ['-i', 'src/site.css', '--minify']))
 await writeFile(join(output, 'assets', 'space-grotesk-latin-v22.woff2'), await readFile('src/space-grotesk-latin-v22.woff2'))
 await fingerprint('ofl-space-grotesk', 'txt', await readFile('src/OFL-Space-Grotesk.txt'))
 const searchScript = await fingerprint('search', 'js', await readFile('src/search.js'))
@@ -85,6 +91,36 @@ const searchIndex = await fingerprint('collection', 'json', JSON.stringify(quipu
 
 function alternates(path) {
   return [...languages, 'x-default'].map((lang) => [lang, origin + localized(lang === 'x-default' ? 'es' : lang, path)])
+}
+
+function footer(lang) {
+  const text = locales[lang]
+  const home = localized(lang, '/')
+  return `<footer class="footer">
+  <div class="shell footer-content">
+    <div class="footer-intro">
+      <a class="brand footer-brand" href="${home}"><img src="${icon}" width="32" height="32" alt="">Open Quipu</a>
+      <p>${text.footerMission}</p>
+    </div>
+    <nav aria-labelledby="footer-explore">
+      <h2 id="footer-explore">${text.explore}</h2>
+      <ul>
+        <li><a href="${home}#collection">${text.collection}</a></li>
+        <li><a href="${home}#research">${text.about}</a></li>
+        <li><a href="${organization}">${text.organization}</a></li>
+        <li><a href="${codeSource}">${text.code}</a></li>
+      </ul>
+    </nav>
+    <nav aria-labelledby="footer-research">
+      <h2 id="footer-research">${text.researchLinks}</h2>
+      <ul>
+        <li><a href="${dataSource}">${text.source}</a></li>
+        <li><a href="${organization}/quipus-processing">${text.processing}</a></li>
+        <li><a href="${upstream}">Open Khipu Repository</a></li>
+      </ul>
+    </nav>
+  </div>
+</footer>`
 }
 
 function layout({ lang, path, title, description, body, catalog = false, notFound = false, schema }) {
@@ -128,10 +164,7 @@ ${catalog ? `<script src="${searchScript}" defer></script>` : ''}
   </nav>
 </header>
 <main class="shell" id="main">${body}</main>
-<footer class="shell footer">
-  <span>Open Quipu</span>
-  <div><a href="${dataSource}">${text.source}</a><a href="https://doi.org/10.5281/zenodo.18025748">${text.upstream}</a><a href="${codeSource}">${text.code}</a></div>
-</footer>
+${footer(lang)}
 </body>
 </html>`
 }
@@ -162,31 +195,37 @@ function gallery(lang, page) {
       </a></section>`
     : `<section class="subhead"><h1>${text.title}</h1><p>${text.page} ${page} ${text.of} ${pageCount}</p></section>`
   const pageTitle = page === 1 ? text.title : `${text.title} · ${text.page} ${page}`
+  const research = page === 1 ? researchSection({
+    text, organization, repository, dataSource, sourceCommit, upstream,
+    sqlite: `${rawData}/quipus.sqlite`,
+    csv: `${rawData}/cords.csv`,
+  }) : ''
   return layout({
     lang, path, title: `${pageTitle} | Open Quipu`, description: page === 1 ? text.intro : `${pageTitle}. ${text.intro}`,
     catalog: true, schema: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: pageTitle, inLanguage: lang, url: origin + localized(lang, path) },
     body: `${intro}
-<section class="collection" aria-labelledby="collection-title">
+<section class="collection" id="collection" aria-labelledby="collection-title">
   <div class="collection-head">
     <h2 id="collection-title">${text.collection}</h2>
     <form hidden role="search" class="search" data-index="${searchIndex}" data-prefix="${lang === 'es' ? '' : `/${lang}`}"
       data-searching="${text.searching}" data-results="${text.results}" data-empty="${text.noResults}" data-error="${text.searchError}"
       data-cord="${text.cord.toLowerCase()}" data-cords="${text.cords}" data-no-cords="${text.noCords}">
       <label for="search">${text.search}</label>
-      <input id="search" name="q" type="search" placeholder="${text.placeholder}" autocomplete="off" aria-controls="search-results">
+      ${searchInput(text.placeholder)}
     </form>
   </div>
   <p class="search-status" role="status" id="search-status" hidden></p>
-  <ul class="grid" id="search-results" hidden></ul>
+  <ul class="quipu-grid" id="search-results" hidden></ul>
   <div id="catalog">
-    <ul class="grid">${entries.map((quipu, i) => card(quipu, lang, i)).join('')}</ul>
+    <ul class="quipu-grid">${entries.map((quipu, i) => card(quipu, lang, i)).join('')}</ul>
     <nav class="pagination" aria-label="${text.pagination}">
       ${page > 1 ? `<a rel="prev" href="${localized(lang, catalogPath(page - 1))}">← ${text.previous}</a>` : '<span></span>'}
       <span>${text.page} ${page} ${text.of} ${pageCount}</span>
       ${page < pageCount ? `<a rel="next" href="${localized(lang, catalogPath(page + 1))}">${text.next} →</a>` : '<span></span>'}
     </nav>
   </div>
-</section>`,
+</section>
+${research}`,
   })
 }
 
