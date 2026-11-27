@@ -21,6 +21,11 @@ La visualización conserva las fichas QU y añade los registros KH que no tienen
 
 Cada plano enlaza sus datos JSON: cuerdas, uniones, intervalos de color, grupos de nudos y envolturas. Los valores fuera del rango de su propia cuerda se conservan en JSON aunque no se dibujen.
 
+El visor usa el SVG como vista inicial, con zoom y desplazamiento. La vista 3D
+se carga al seleccionarla y convierte la geometría del mismo SVG en cuerdas
+con volumen. El grosor visual y la profundidad son ilustrativos; el dataset
+no registra una distribución tridimensional.
+
 Las cuerdas clasificadas como `T` o `TPA`, o con nivel negativo en OKR, se dibujan hacia arriba. Las subsidiarias siguen la orientación de la cuerda a la que se unen. El JSON y la tabla conservan el nivel original y distinguen la orientación usada en el dibujo.
 
 Para adoptar otro snapshot, reemplaza `data/quipus.sqlite` y actualiza el commit y la suma SHA-256 en `src/build.mjs`.

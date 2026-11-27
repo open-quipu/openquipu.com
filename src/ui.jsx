@@ -54,6 +54,42 @@ export function searchInput(placeholder) {
     autoComplete="off" aria-controls="search-results" />)
 }
 
+const viewerIcons = {
+  minus: 'M5 12h14',
+  plus: 'M5 12h14m-7-7v14',
+  fit: 'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5',
+}
+
+export function quipuViewer({ text, diagram, recordId, lazy }) {
+  const copy = text.viewer
+  return renderToStaticMarkup(
+    <div className="quipu-viewer" data-viewer>
+      <div className="viewer-toolbar" role="group" aria-label={copy.controls} hidden>
+        <div className="viewer-tools" role="group" aria-label={copy.mode}>
+          <Button type="button" variant="outline" data-action="svg" aria-pressed="true">2D <span>SVG</span></Button>
+          <Button type="button" variant="outline" data-action="3d" aria-pressed="false">3D</Button>
+        </div>
+        <div className="viewer-tools" role="group" aria-label={copy.zoom}>
+          {Object.entries(viewerIcons).map(([action, path]) => <Button key={action} type="button" variant="outline"
+            data-action={action} aria-label={copy[action]} title={copy[action]}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>
+          </Button>)}
+        </div>
+      </div>
+      <div className="diagram-scroll" role="region" aria-label={`${text.diagram} · ${recordId}`} tabIndex={0}>
+        <img src={diagram.path} width={diagram.width} height={diagram.height}
+          alt={`${text.diagram} · ${recordId}`} draggable="false" loading={lazy ? 'lazy' : undefined} />
+      </div>
+      <div className="viewer-caption" hidden>
+        <p data-hint="svg">{copy.svgHint}</p>
+        <p data-hint="3d" hidden>{copy.modelHint}</p>
+        <p role="status" data-status data-loading={copy.loading} data-error={copy.error} />
+      </div>
+    </div>,
+  )
+}
+
 export function researchSection({ text, repository, dataSource, sourceCommit, sqlite, csv, organization, upstream, registryCount }) {
   return renderToStaticMarkup(
     <section className="research" id="research" aria-labelledby="research-title">

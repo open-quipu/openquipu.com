@@ -7,7 +7,7 @@ import { recordDiagram } from './physical-diagram.mjs'
 import { thumbnail } from './thumbnail.mjs'
 import { loadCollection } from './records.mjs'
 import { locales } from './text.mjs'
-import { researchSection, searchInput } from './ui.jsx'
+import { quipuViewer, researchSection, searchInput } from './ui.jsx'
 
 const origin = 'https://openquipu.com'
 const sourceCommit = '455efc485496bf5e0836119e5806ad2c9ce881e8'
@@ -57,6 +57,10 @@ async function fingerprint(name, extension, contents) {
 }
 
 const stylesheet = await fingerprint('site', 'css', execFileSync('tailwindcss', ['-i', 'src/site.css', '--minify']))
+const modelScript = await fingerprint('model', 'js', execFileSync('esbuild', [
+  'src/model.js', '--bundle', '--minify', '--format=esm', '--legal-comments=inline',
+]))
+const viewerScript = await fingerprint('viewer', 'js', (await readFile('src/viewer.js', 'utf8')).replace('./model.js', modelScript))
 await writeFile(join(output, 'assets', 'space-grotesk-latin-v22.woff2'), await readFile('src/space-grotesk-latin-v22.woff2'))
 await fingerprint('ofl-space-grotesk', 'txt', await readFile('src/OFL-Space-Grotesk.txt'))
 const searchScript = await fingerprint('search', 'js', await readFile('src/search.js'))
@@ -124,7 +128,7 @@ function footer(lang) {
 </footer>`
 }
 
-function layout({ lang, path, title, description, body, catalog = false, notFound = false, schema }) {
+function layout({ lang, path, title, description, body, catalog = false, hasViewer = false, notFound = false, schema }) {
   const text = locales[lang]
   const url = origin + localized(lang, path)
   return `<!doctype html>
@@ -152,6 +156,7 @@ ${languages.filter((code) => code !== lang).map((code) => `<meta property="og:lo
 <link rel="icon" href="${icon}" type="image/svg+xml">
 <link rel="stylesheet" href="${stylesheet}">
 ${catalog ? `<script src="${searchScript}" defer></script>` : ''}
+${hasViewer ? `<script type="module" src="${viewerScript}"></script>` : ''}
 </head>
 <body>
 <a class="skip" href="#main">${text.skip}</a>
@@ -258,19 +263,20 @@ function detail(quipu, lang) {
   const name = `${text.quipu} ${id}`
   const stats = quipu.count ? number(quipu.count, text.cord.toLowerCase(), text.cords, lang) : text.noCords
   const description = [name, quipu.alias, quipu.museum, stats].filter(Boolean).join(' · ')
+  const hasViewer = quipu.records.some(({ diagram }) => diagram)
   return layout({
-    lang, path: detailPath(id), title: `${name}${quipu.alias ? ` (${quipu.alias})` : ''} | Open Quipu`, description,
+    lang, hasViewer, path: detailPath(id), title: `${name}${quipu.alias ? ` (${quipu.alias})` : ''} | Open Quipu`, description,
     schema: { '@context': 'https://schema.org', '@type': 'WebPage', name, description, inLanguage: lang, url: origin + localized(lang, detailPath(id)), isPartOf: { '@type': 'WebSite', name: 'Open Quipu', url: origin } },
     body: `<article class="detail">
       <a class="back" href="${localized(lang, '/')}">← ${text.back}</a>
       <div class="detail-head"><div><p class="eyebrow">${text.quipu}</p><h1>${id}</h1><p class="counts">${stats}</p></div>
       <dl>${[[text.alias, quipu.alias], [text.museum, quipu.museum], [text.accession, quipu.accession], [text.provenance, quipu.provenance], ['OKR', quipu.records.map(({ id: recordId }) => recordId).join(' · ')]].filter(([, value]) => value).map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl></div>
       <h2>${text.diagram}</h2>
-      ${quipu.records.some(({ diagram }) => diagram) ? `<p class="method">${text.method}</p>` : ''}
+      ${hasViewer ? `<p class="method">${text.method}</p>` : ''}
       ${quipu.records.map(({ diagram, data, cords, id: recordId, condition, primary }, i) => `<section class="record">
         <div class="record-head"><h3>${recordId}</h3>${diagram ? `<span>${number(cords.length, text.cord.toLowerCase(), text.cords, lang)}</span>` : ''}</div>
-        ${diagram ? `<div class="diagram-scroll" role="region" aria-label="${text.diagram} · ${recordId}" tabindex="0"><img src="${diagram.path}" width="${diagram.width}" height="${diagram.height}" alt="${text.diagram} · ${recordId}"${i ? ' loading="lazy"' : ''}></div>
-          <div class="record-meta"><p>${text.scroll}</p>
+        ${diagram ? `${quipuViewer({ text, diagram, recordId, lazy: i > 0 })}
+          <div class="record-meta"><noscript><p>${text.scroll}</p></noscript>
             ${diagram.estimated ? `<p>${text.estimated}</p>` : ''}${diagram.hasDetached ? `<p>${text.detached}</p>` : ''}
             ${primary.some(({ lengthCm }) => lengthCm > 0) ? `<p>${text.primary}: ${primary.filter(({ lengthCm }) => lengthCm > 0).map(({ lengthCm }) => `${count(lengthCm, lang)} cm`).join(' · ')}</p>` : ''}
             ${condition ? `<p>${text.condition}: ${escape(condition)}</p>` : ''}

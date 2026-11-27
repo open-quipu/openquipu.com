@@ -121,6 +121,31 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.45rem); letter-spacing: -.06em; }
 .record-head h3 { font: .86rem ui-monospace, monospace; }
 .diagram-scroll { overflow: auto; display: flex; align-items: flex-start; min-height: 160px; max-height: 70vh; background: var(--canvas); border-block: 1px solid var(--line); }
 .diagram-scroll img { flex-shrink: 0; margin-inline: auto; height: auto; }
+.viewer-toolbar { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; background: var(--surface); }
+.viewer-tools { display: flex; align-items: center; gap: 4px; }
+.viewer-tools button { cursor: pointer; min-width: 44px; padding-inline: 10px; border-style: solid; font: inherit; font-size: .85rem; }
+.viewer-tools button span { color: var(--muted); font: .65rem ui-monospace, monospace; }
+.viewer-tools button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.viewer-tools button[aria-pressed="true"] span { color: inherit; }
+.diagram-scroll.is-interactive {
+  position: relative;
+  display: block;
+  height: clamp(300px, 65vh, 660px);
+  overflow: clip;
+  background-color: #f1eee7;
+  background-image: radial-gradient(#c7bdb2 0.7px, transparent 0.7px);
+  background-size: 18px 18px;
+  cursor: grab;
+  touch-action: none;
+}
+.diagram-scroll.is-interactive img { position: absolute; inset: 0 auto auto 0; margin: 0; transform-origin: 0 0; user-select: none; pointer-events: none; }
+.diagram-scroll.is-dragging { cursor: grabbing; }
+.diagram-scroll.is-3d {
+  background: radial-gradient(ellipse at 45% 37%, #32363a, #12171e 80%);
+}
+.diagram-scroll canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.viewer-caption { padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: .82rem; color: var(--muted); line-height: 1.45; }
+.viewer-caption [data-status]:not(:empty) { margin-top: 5px; color: var(--ink); }
 .record-meta { display: grid; gap: 5px; padding: 12px 14px; }
 .record-links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 3px; }
 .record-links a { text-underline-offset: 3px; }

@@ -11,13 +11,13 @@ function codeColors(codes, palette) {
   return [...new Set(codes.filter(Boolean).map((code) => palette.get(code) ?? neutral))]
 }
 
-function drawColor(start, end, across, horizontal, weight, swatches, dashed = false) {
+function drawColor(start, end, across, horizontal, weight, swatches, dashed = false, layer = 0) {
   const at = (value) => (horizontal ? `${round(value)} ${round(across)}` : `${round(across)} ${round(value)}`)
   const path = `M${at(start)}L${at(end)}`
   return swatches.map((color, i) => {
     const gap = 3 * (swatches.length - 1)
     const dash = i ? ` stroke-dasharray="3 ${gap}" stroke-dashoffset="${-3 * i}"` : dashed ? ' stroke-dasharray="3 3"' : ''
-    return `<path d="${path}" fill="none" stroke="${color}" stroke-width="${round(weight)}"${dash}/>`
+    return `<path d="${path}" fill="none" stroke="${color}" stroke-width="${round(weight)}"${layer || i ? ` data-layer="${layer + i}"` : ''}${dash}/>`
   }).join('')
 }
 
@@ -27,14 +27,14 @@ function paint({ start, length, direction = 1, across, weight, item, palette, ho
   const intervals = ranges.filter((range) => nonnegative(range.startCm) && range.endCm > range.startCm)
   const simple = !intervals.length && ranges.length === 1 ? color(ranges[0]) : []
   const base = simple.length ? simple : [intervals.length ? neutral : fallback]
-  const span = (from, to, colors, broken = false) => drawColor(
-    start + direction * from, start + direction * to, across, horizontal, weight, colors, broken,
+  const span = (from, to, colors, broken = false, layer = 0) => drawColor(
+    start + direction * from, start + direction * to, across, horizontal, weight, colors, broken, layer,
   )
   return span(0, length, base, dashed) + intervals.map((range) => {
     const from = range.startCm * scale
     const to = Math.min(length, range.endCm * scale)
     const colors = color(range)
-    return to > from && colors.length ? span(from, to, colors, dashed) : ''
+    return to > from && colors.length ? span(from, to, colors, dashed, 1) : ''
   }).join('')
 }
 
