@@ -38,7 +38,15 @@ if (checksum !== '0bc8c303f72bf0fd4dd5c714f5283499e906ab11b8f007e3daaf20ac153d6f
 
 const db = new DatabaseSync(database, { readOnly: true })
 const { entries: quipus, palette, registryCount } = loadCollection(db)
+const accessions = new Map(db.prepare('SELECT okr_id, collection_number FROM okr_registry').all()
+  .map(({ okr_id, collection_number }) => [okr_id, collection_number]))
 db.close()
+const photographs = JSON.parse(await readFile('data/photographs.json', 'utf8'))
+for (const [id, photo] of Object.entries(photographs)) {
+  if (!/^KH\d{4}$/.test(id) || !photo.registryAccession || accessions.get(id) !== photo.registryAccession) {
+    throw new Error(`Photograph accession does not match the pinned registry: ${id}`)
+  }
+}
 const byId = new Map(quipus.map((quipu) => [quipu.quipu_id, quipu]))
 const cordCount = quipus.reduce((total, entry) => total + entry.count, 0)
 const renderable = (record) => record.cords.length || record.primary?.some(({ lengthCm }) => lengthCm > 0) || record.sleeves?.length
@@ -54,6 +62,10 @@ async function fingerprint(name, extension, contents) {
   const file = `${name}.${hash(contents).slice(0, 12)}.${extension}`
   await writeFile(join(output, 'assets', file), contents)
   return asset(file)
+}
+
+for (const [id, photo] of Object.entries(photographs)) {
+  photo.src = await fingerprint(`photo-${id}`, 'webp', await readFile(`data/photographs/${id}.webp`))
 }
 
 const stylesheet = await fingerprint('site', 'css', execFileSync('tailwindcss', ['-i', 'src/site.css', '--minify']))
@@ -272,6 +284,25 @@ function cordTable(cords, lang) {
   </details>`
 }
 
+function photographSection(quipu, text) {
+  const matches = [...new Set(quipu.records.map(({ id }) => id))].filter((id) => Object.hasOwn(photographs, id))
+  if (!matches.length) return `<p class="photo-unavailable">${text.noPhoto}</p>`
+  return `<section class="photographs" aria-labelledby="photo-title">
+    <h2 id="photo-title">${text.photographs}</h2>
+    ${matches.map((id) => {
+      const photo = photographs[id]
+      const label = `${id} · ${photo.accession}`
+      return `<figure>
+        <img src="${photo.src}" width="${photo.width}" height="${photo.height}" alt="${escape(`${text.photoAlt} ${label}`)}" loading="lazy" decoding="async">
+        <figcaption>
+          <a href="${escape(photo.source)}">${escape(label)} · ${text.collectionRecord} ↗</a>
+          <span>${escape(photo.credit)} · <a href="${escape(photo.licenseUrl)}">${escape(photo.license)}</a> · ${text.photoWeb}</span>
+        </figcaption>
+      </figure>`
+    }).join('')}
+  </section>`
+}
+
 function detail(quipu, lang) {
   const text = locales[lang]
   const id = quipu.quipu_id
@@ -286,6 +317,7 @@ function detail(quipu, lang) {
       <a class="back" href="${localized(lang, '/')}">← ${text.back}</a>
       <div class="detail-head"><div><p class="eyebrow">${text.quipu}</p><h1>${id}</h1><p class="counts">${stats}</p></div>
       <dl>${[[text.alias, quipu.alias], [text.museum, quipu.museum], [text.accession, quipu.accession], [text.provenance, quipu.provenance], ['OKR', quipu.records.map(({ id: recordId }) => recordId).join(' · ')]].filter(([, value]) => value).map(([label, value]) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl></div>
+      ${photographSection(quipu, text)}
       <h2>${text.diagram}</h2>
       ${hasViewer ? `<p class="method">${text.method}</p>` : ''}
       ${quipu.records.map(({ diagram, data, cords, id: recordId, condition, primary }, i) => `<section class="record">

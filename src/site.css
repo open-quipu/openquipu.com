@@ -114,6 +114,12 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.45rem); letter-spacing: -.06em; }
 .detail-head dl div { display: grid; grid-template-columns: minmax(98px, auto) 1fr; gap: 8px 12px; font-size: .92rem; }
 .detail-head dt, .method, .record-meta { color: var(--muted); }
 .detail-head dd { overflow-wrap: anywhere; }
+.photographs { display: grid; gap: 16px; margin-bottom: 32px; }
+.photographs figure { margin: 0; }
+.photographs img { display: block; width: auto; height: auto; max-width: 100%; max-height: 440px; }
+.photographs figcaption { display: grid; gap: 4px; margin-top: 8px; color: var(--muted); font-size: .86rem; }
+.photographs a { text-underline-offset: 3px; }
+.photo-unavailable { margin-bottom: 24px; color: var(--muted); font-size: .9rem; }
 .method { margin-top: 8px; max-width: 75ch; line-height: 1.5; }
 .record { margin-top: 16px; border: 1px solid var(--line); }
 .record-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 14px; }
