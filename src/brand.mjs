@@ -93,12 +93,10 @@ export function brandPage(lang) {
   const downloads = (name, kinds, label) => `<ul class="brand-downloads">${kinds.map((kind) => `<li><a href="${url(name, kind)}" download aria-label="${label} · ${kind.toUpperCase()}">${kind.toUpperCase()}</a></li>`).join('')}</ul>`
   return `<div class="brand-page">
     <section class="brand-hero">
-      <p class="eyebrow"><span class="dot"></span>Open Quipu</p>
       <h1>${t.title}</h1>
       <p class="intro">${t.description}</p>
       <a class="brand-kit" href="${url('brand-kit', 'zip')}" download>${t.download} <span aria-hidden="true">↓</span></a>
     </section>
-    <p class="brand-note">${t.formats}</p>
     ${['lockup', 'symbol', 'wordmark'].map((variant) => `<section class="brand-section">
       <h2>${t[variant]}</h2>
       <div class="brand-grid">${Object.keys(surfaces).map((surface) => {
@@ -120,6 +118,7 @@ export function brandPage(lang) {
     <section class="brand-section">
       <h2>${t.guidelines}</h2>
       <p class="brand-note">${t.usage}</p>
+      <p class="brand-note">${t.formats}</p>
       <ul class="brand-palette">${['paper', 'ink', 'mark', 'reverseMark'].map((color) => `<li><span style="background:${colors[color]}" aria-hidden="true"></span>${t[color]} <code>${colors[color].toUpperCase()}</code></li>`).join('')}</ul>
       <p class="brand-type">Space Grotesk <span>· ${t.type}</span></p>
     </section>

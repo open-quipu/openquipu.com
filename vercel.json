@@ -6,7 +6,10 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "redirects": [
-    { "source": "/:path*", "has": [{ "type": "host", "value": "openquipu.vercel.app" }], "destination": "https://openquipu.com/:path*", "permanent": true }
+    { "source": "/:path*", "has": [{ "type": "host", "value": "openquipu.vercel.app" }], "destination": "https://openquipu.com/:path*", "permanent": true },
+    { "source": "/page/:page", "destination": "/quipus/page/:page", "permanent": true },
+    { "source": "/en/page/:page", "destination": "/en/quipus/page/:page", "permanent": true },
+    { "source": "/pt/page/:page", "destination": "/pt/quipus/page/:page", "permanent": true }
   ],
   "headers": [
     {

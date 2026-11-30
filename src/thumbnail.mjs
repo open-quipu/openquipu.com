@@ -34,3 +34,25 @@ export function thumbnail(records, palette) {
   }
   return svg(paths.join(''))
 }
+
+export function measuredPreview(diagrams) {
+  const width = 320
+  const height = 156
+  const gap = 8
+  const available = height - 2 * gap
+  const totalHeight = diagrams.reduce((sum, diagram) => sum + diagram.height, 0)
+  const widest = Math.max(...diagrams.map((diagram) => diagram.width))
+  const scale = Math.min((width - 2 * gap) / widest, (available - gap * (diagrams.length - 1)) / totalHeight)
+  let y = (height - totalHeight * scale - gap * (diagrams.length - 1)) / 2
+  const views = diagrams.map(({ width: w, height: h, svg }) => {
+    // Only the record's layers: omit the SVG's top-level scale bar, and retain
+    // the same centerlines, knot marks, and record grouping at thumbnail size.
+    const geometry = [...svg.matchAll(/<g transform="translate\(0 [\d.]+\)">.*?<\/g>/g)]
+      .map(([group]) => group).join('')
+      .replace(/stroke-width="([\d.]+)"/g, (_, stroke) => `stroke-width="${Math.max(Number(stroke), 0.42 / scale).toFixed(3)}"`)
+    const result = `<svg x="${(width - w * scale) / 2}" y="${y}" width="${w * scale}" height="${h * scale}" viewBox="0 0 ${w} ${h}">${geometry}</svg>`
+    y += h * scale + gap
+    return result
+  })
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${views.join('')}</svg>`
+}

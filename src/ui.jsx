@@ -33,22 +33,6 @@ function Input({ className, ...props }) {
   )} {...props} />
 }
 
-function Card({ className, ...props }) {
-  return <div data-slot="card" className={cn('flex flex-col gap-5 rounded-xl border border-border bg-card py-6 text-card-foreground', className)} {...props} />
-}
-
-function CardHeader(props) {
-  return <div data-slot="card-header" className="grid auto-rows-min gap-2 px-6" {...props} />
-}
-
-function CardContent(props) {
-  return <div data-slot="card-content" className="px-6" {...props} />
-}
-
-function CardFooter(props) {
-  return <div data-slot="card-footer" className="flex flex-wrap items-center gap-2 px-6" {...props} />
-}
-
 export function searchInput(placeholder) {
   return renderToStaticMarkup(<Input id="search" name="q" type="search" placeholder={placeholder}
     autoComplete="off" aria-controls="search-results" />)
@@ -94,33 +78,24 @@ export function quipuViewer({ text, diagram, recordId, lazy }) {
   )
 }
 
-export function researchSection({ text, repository, dataSource, sourceCommit, sqlite, csv, organization, upstream, registryCount }) {
+export function researchSection({ text, repository, dataSource, sourceCommit, sqlite, csv, organization, upstream, registryCount, codeSource }) {
   return renderToStaticMarkup(
-    <section className="research" id="research" aria-labelledby="research-title">
-      <div className="research-intro">
-        <h2 id="research-title">{text.about}</h2>
-        <p>{text.mission}</p>
-        <p>{text.approach}</p>
-        <a className="research-link" href={organization}>{text.organization} <span aria-hidden="true">↗</span></a>
+    <section className="research" id="research">
+      <h1>{text.about}</h1>
+      <p className="intro">{text.footerMission}</p>
+      <h2>{text.dataRepository}</h2>
+      <p>{text.repository.replace('{registry}', registryCount)}</p>
+      <p>{text.basedOn} <a href={upstream}>Open Khipu Repository 2.1.0</a> · <a href={dataSource}><code>{sourceCommit.slice(0, 7)}</code></a></p>
+      <div className="research-actions">
+        <Button asChild><a href={repository}>{text.viewRepository} <span aria-hidden="true">↗</span></a></Button>
+        <Button asChild variant="outline"><a href={sqlite}>{text.sqliteFile}</a></Button>
+        <Button asChild variant="outline"><a href={csv}>{text.csvFile}</a></Button>
       </div>
-      <Card className="repository">
-        <CardHeader>
-          <p className="repo-label">{text.dataRepository}</p>
-          <h3 data-slot="card-title" className="repo-title">open-quipu/quipus</h3>
-        </CardHeader>
-        <CardContent>
-          <p data-slot="card-description" className="repo-description">{text.repository.replace('{registry}', registryCount)}</p>
-          <p className="repo-provenance">
-            {text.basedOn} <a href={upstream}>Open Khipu Repository 2.1.0</a>.
-            {' '}{text.snapshot} <a href={dataSource}><code>{sourceCommit.slice(0, 7)}</code></a>.
-          </p>
-        </CardContent>
-        <CardFooter>
-          <Button asChild><a href={repository}>{text.viewRepository} <span aria-hidden="true">↗</span></a></Button>
-          <Button asChild variant="outline"><a href={sqlite}>{text.sqliteFile}</a></Button>
-          <Button asChild variant="outline"><a href={csv}>{text.csvFile}</a></Button>
-        </CardFooter>
-      </Card>
+      <div className="record-links">
+        <a href={dataSource}>{text.source}</a>
+        <a href={`${organization}/quipus-processing`}>{text.processing}</a>
+        <a href={codeSource}>{text.code}</a>
+      </div>
     </section>,
   )
 }

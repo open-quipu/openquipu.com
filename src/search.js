@@ -36,13 +36,17 @@ function makeCard([id, alias, , , , amount, thumb]) {
   const item = element('li')
   const link = element('a', '', 'card')
   link.href = `${copy.prefix}/quipus/${id}`
-  const image = element('img')
-  image.alt = ''
-  image.width = 320
-  image.height = 142
-  image.loading = 'lazy'
-  image.decoding = 'async'
-  image.src = thumb
+  const image = thumb ? element('img') : element('div', copy.noDiagram, 'card-placeholder')
+  if (thumb) {
+    image.alt = ''
+    image.width = 320
+    image.height = 156
+    image.loading = 'lazy'
+    image.decoding = 'async'
+    image.src = thumb
+  } else {
+    image.setAttribute('aria-hidden', 'true')
+  }
   const label = element('div', '', 'card-label')
   const count = amount ? `${numbers.format(amount)} ${amount === 1 ? copy.cord : copy.cords}` : copy.noCords
   label.append(element('strong', id), element('span', count))
@@ -72,18 +76,28 @@ async function render() {
     results.replaceChildren(...matches.map(({ row }) => makeCard(row)))
     results.hidden = !matches.length
     catalog.hidden = true
-    status.textContent = matches.length ? `${numbers.format(matches.length)} ${copy.results}` : copy.empty
+    status.textContent = matches.length ? `${numbers.format(matches.length)} ${matches.length === 1 ? copy.result : copy.results}` : copy.empty
   } catch {
     if (current === request) status.textContent = copy.error
   }
 }
 
+function updateSearch() {
+  const url = new URL(location.href)
+  const query = search.value.trim()
+  if (query) url.searchParams.set('q', query)
+  else url.searchParams.delete('q')
+  history.replaceState(history.state, '', url)
+  render()
+}
+
 form.hidden = false
+search.value = new URLSearchParams(location.search).get('q') ?? ''
 form.addEventListener('submit', (event) => {
   event.preventDefault()
-  render()
+  updateSearch()
 })
-search.addEventListener('input', render)
+search.addEventListener('input', updateSearch)
 window.addEventListener('pageshow', () => {
   if (search.value) render()
 })
