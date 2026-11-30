@@ -113,17 +113,17 @@ for (const quipu of quipus) {
     await writeFile(join(output, 'assets', json), JSON.stringify({ quipuId: id, ...record }))
     record.data = asset(json)
     if (renderable(record)) {
-      const { svg, ...diagram } = recordDiagram(record, displayPalette)
+      const { svg, ...diagram } = recordDiagram(record, displayPalette, { spread: true })
       previews.push({ svg, width: diagram.width, height: diagram.height })
-      const file = `diagrams/${id}-${record.id}.${assetsVersion}.svg`
-      await writeFile(join(output, 'assets', file), svg)
-      const { svg: spacedSvg } = recordDiagram(record, displayPalette, { spread: true })
       const spaced = `diagrams/${id}-${record.id}.spread.${assetsVersion}.svg`
-      await writeFile(join(output, 'assets', spaced), spacedSvg)
-      const { svg: modelSvg } = recordDiagram(record, palette, { textured: true })
+      await writeFile(join(output, 'assets', spaced), svg)
+      const { svg: measuredSvg } = recordDiagram(record, displayPalette)
+      const measured = `diagrams/${id}-${record.id}.${assetsVersion}.svg`
+      await writeFile(join(output, 'assets', measured), measuredSvg)
+      const { svg: modelSvg } = recordDiagram(record, palette, { spread: true, textured: true })
       const model = `diagrams/${id}-${record.id}.fiber.${assetsVersion}.svg`
       await writeFile(join(output, 'assets', model), modelSvg)
-      record.diagram = { ...diagram, path: asset(file), spaced: asset(spaced), model: asset(model) }
+      record.diagram = { ...diagram, path: asset(spaced), measured: asset(measured), model: asset(model) }
     }
   }
   if (previews.length) {
@@ -401,7 +401,7 @@ function detail(quipu, lang) {
             ${diagram.estimated ? `<p>${text.estimated}</p>` : ''}${diagram.hasDetached ? `<p>${text.detached}</p>` : ''}
             ${primary.some(({ lengthCm }) => lengthCm > 0) ? `<p>${text.primary}: ${primary.filter(({ lengthCm }) => lengthCm > 0).map(({ lengthCm }) => `${count(lengthCm, lang)} cm`).join(' · ')}</p>` : ''}
             ${condition ? `<p>${text.condition}: ${escape(condition)}</p>` : ''}
-            <div class="record-links"><a href="${diagram.path}">${text.measuredSvg} ↗</a><a href="${diagram.spaced}">${text.spacedSvg} ↗</a><a href="${data}" download>${text.recordJson} ↓</a></div>
+            <div class="record-links"><a href="${diagram.measured}">${text.measuredSvg} ↗</a><a href="${diagram.path}">${text.spacedSvg} ↗</a><a href="${data}" download>${text.recordJson} ↓</a></div>
           </details>${cords.length ? cordTable(cords, lang) : ''}`
           : `<p class="empty">${text.noCords}${recordId !== id && byId.has(recordId) ? ` · <a href="${localized(lang, detailPath(recordId))}">${text.registryRecord} ${recordId} ↗</a>` : ''}${data ? ` · <a href="${data}" download>${text.recordJson} ↓</a>` : ''}</p>`}
       </section>`).join('')}

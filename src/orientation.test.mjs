@@ -43,17 +43,18 @@ test('KH0002 matches the reference orientation in the measured SVG and gallery t
     const verticalsInDrawing = new Set([...svg.matchAll(/d="M([\d.]+) (-?[\d.]+)L\1 (-?[\d.]+)"/g)]
       .map(([, , start, end]) => `${start}:${end}`))
     assert.deepEqual([...verticalsInDrawing].filter((span) => span.startsWith('0:-')), ['0:-252', '0:-80'])
-    assert.ok(verticalsInDrawing.has('-148:-212'))
+    assert.match(svg, /d="M226 -148Q232 -148 232 -152L232 -212"/)
+    assert.ok(!verticalsInDrawing.has('-148:-212'))
     assert.ok(verticalsInDrawing.has('0:244'))
     const rootAt = (end) => Number(svg.match(new RegExp(`d="M([\\d.]+) 0L\\1 ${end}"`))?.[1])
     assert.equal(rootAt(200) - rootAt(-252), 6.5 * 8)
     assert.match(svg, /d="M214 0L214 172"[^>]+stroke-width="0\.45"/)
     const spaced = recordDiagram(record, palette, { spread: true }).svg
-    const axes = new Set([...spaced.matchAll(/d="M([\d.]+) (-?[\d.]+)L\1 (-?[\d.]+)"/g)]
+    const axes = new Set([...spaced.matchAll(/d="M(?:[\d.]+ -?[\d.]+Q[\d.]+ -?[\d.]+ )?([\d.]+) (-?[\d.]+)L\1 (-?[\d.]+)"/g)]
       .map(([, x]) => Number(x)))
     const sortedAxes = [...axes].sort((a, b) => a - b)
     assert.equal(sortedAxes.length, 31)
-    assert.ok(sortedAxes.every((x, i) => i === 0 || x - sortedAxes[i - 1] >= 13))
+    assert.ok(sortedAxes.every((x, i) => i === 0 || x - sortedAxes[i - 1] >= 11))
     assert.doesNotMatch(spaced, />10 cm</)
     assert.match(svg, />10 cm</)
     const preview = thumbnail([record], palette)

@@ -19,13 +19,15 @@ El kit de marca se genera en cada compilación. Las páginas `/brand`, `/pt/bran
 
 La compilación usa la edición grande de Open Quipu (`large/quipus.sqlite`), fijada al commit [`455efc4`](https://github.com/open-quipu/quipus/tree/455efc485496bf5e0836119e5806ad2c9ce881e8). El archivo se distribuye bajo la [licencia MIT de Open Quipu](data/LICENSE) y conserva el [aviso de licencia original de OKR](data/LICENSE-OKR.txt). Fuente original: [Open Khipu Repository 2.1.0](https://doi.org/10.5281/zenodo.18025748).
 
-La visualización conserva las fichas QU y añade los registros KH que no tienen una asignación curada. Los SVG usan una escala de 8 unidades por centímetro para medidas válidas. Cuando solo se conocen los extremos de un grupo, las uniones individuales se distribuyen dentro de ese intervalo. Las longitudes sin una medida válida son discontinuas; los círculos huecos indican uniones aproximadas. Los símbolos de los nudos y colores representan los datos registrados, no una réplica fotográfica. Cuando existe un enlace de referencia del Khipu Field Guide, aparece con el nombre de esa fuente.
+La visualización conserva las fichas QU y añade los registros KH que no tienen una asignación curada. Los SVG con distancias registradas usan una escala de 8 unidades por centímetro para medidas válidas. Cuando solo se conocen los extremos de un grupo, las uniones individuales se distribuyen dentro de ese intervalo. Las longitudes sin una medida válida son discontinuas; los círculos huecos indican uniones aproximadas. Los símbolos de los nudos y colores representan los datos registrados, no una réplica fotográfica. Cuando existe un enlace de referencia del Khipu Field Guide, aparece con el nombre de esa fuente.
 
 Las fotografías en `data/photographs/` se publican bajo las licencias indicadas para cada imagen en [`data/photographs.json`](data/photographs.json). Ese archivo registra el identificador KH, el número de inventario en OKR y en el museo, la ficha oficial, la imagen de origen, el crédito y la licencia. Las imágenes se convierten a WebP sin recorte y se sirven desde el sitio. Para añadir una fotografía, comprueba que representa el registro KH específico (un número de inventario compartido no basta), que es una fotografía y que su licencia permite publicarla.
 
 Cada plano enlaza sus datos JSON: cuerdas, uniones, intervalos de color, grupos de nudos y envolturas. Los valores fuera del rango de su propia cuerda se conservan en JSON aunque no se dibujen.
 
-El visor usa el SVG medido como vista inicial, con zoom y desplazamiento.
+El visor usa un SVG esquemático como vista inicial, con curvas anidadas y
+espacio para las ramas y los nudos. Se puede descargar el SVG con las distancias
+registradas en los detalles de cada registro.
 La vista **3D Fibras** usa las mismas trayectorias de cuerda y los colores
 Ascher, con una textura generada a partir de la torsión y la fibra cuando
 constan en el registro. El relieve, el grosor visual y la profundidad son
