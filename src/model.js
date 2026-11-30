@@ -37,7 +37,7 @@ function pathSegments(path, emit) {
   }
 }
 
-function geometry(source) {
+export function geometry(source) {
   const svg = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement
   const [, , width, height] = svg.getAttribute('viewBox').split(/\s+/).map(Number)
   const segments = [], dots = [], turns = []

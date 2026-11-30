@@ -76,6 +76,9 @@ const modelScript = await fingerprint('model', 'js', execFileSync('esbuild', [
   'src/model.js', '--bundle', '--minify', '--format=esm', '--legal-comments=inline',
 ]))
 const viewerScript = await fingerprint('viewer', 'js', (await readFile('src/viewer.js', 'utf8')).replace('./model.js', modelScript))
+const heroScript = await fingerprint('hero', 'js', execFileSync('esbuild', [
+  'src/hero.js', '--bundle', '--minify', '--format=esm', '--loader:.wgsl=text', '--legal-comments=inline',
+]))
 const preferencesScript = await fingerprint('preferences', 'js', await readFile('src/preferences.js'))
 const heroImage = await fingerprint(`hero-${heroId}`, 'webp', await readFile(`src/hero-${heroId}.webp`))
 await writeFile(join(output, 'assets', 'space-grotesk-latin-v22.woff2'), await readFile('src/space-grotesk-latin-v22.woff2'))
@@ -144,11 +147,27 @@ function footer(lang, path) {
   const home = localized(lang, '/')
   return `<footer class="footer">
   <div class="shell footer-content">
-    <a class="brand" href="${home}"><img src="${icon}" width="26" height="26" alt="">Open Quipu</a>
-    <nav class="footer-links" aria-label="${text.footerNavigation}">
-      <a href="${localized(lang, '/about')}">${text.about}</a>
-      <a href="${localized(lang, '/brand')}">${brandText[lang].title}</a>
-      <a href="${organization}">GitHub</a>
+    <div class="footer-intro">
+      <a class="brand" href="${home}"><img src="${icon}" width="26" height="26" alt="">Open Quipu</a>
+      <p>${text.footerMission}</p>
+    </div>
+    <nav class="footer-links" aria-labelledby="footer-explore">
+      <h2 id="footer-explore">${text.explore}</h2>
+      <ul>
+        <li><a href="${localized(lang, catalogPath())}">${text.collection}</a></li>
+        <li><a href="${home}#what-is-a-quipu">${text.whatQuipu}</a></li>
+        <li><a href="${localized(lang, '/about')}">${text.about}</a></li>
+        <li><a href="${localized(lang, '/brand')}">${brandText[lang].title}</a></li>
+      </ul>
+    </nav>
+    <nav class="footer-links" aria-labelledby="footer-research">
+      <h2 id="footer-research">${text.researchLinks}</h2>
+      <ul>
+        <li><a href="${home}#research">${text.database}</a></li>
+        <li><a href="${upstream}">Open Khipu Repository</a></li>
+        <li><a href="${organization}/quipus-processing">${text.processing}</a></li>
+        <li><a href="${codeSource}">${text.code}</a></li>
+      </ul>
     </nav>
     <div class="footer-controls">
       <div class="theme-control">
@@ -199,6 +218,7 @@ ${languages.filter((code) => code !== lang).map((code) => `<meta property="og:lo
 <script src="${preferencesScript}" defer></script>
 ${catalog ? `<script src="${searchScript}" defer></script>` : ''}
 ${hasViewer ? `<script type="module" src="${viewerScript}"></script>` : ''}
+${path === '/' && !notFound ? `<script type="module" src="${heroScript}"></script>` : ''}
 </head>
 <body${path === '/' && !notFound ? ' class="home"' : ''}>
 <a class="skip" href="#main">${text.skip}</a>
@@ -225,19 +245,54 @@ function card(quipu, lang, index) {
 
 function homePage(lang) {
   const text = locales[lang]
+  const featured = byId.get(heroId)
+  const model = featured.records[0].diagram.model
+  const photograph = photographs[featured.records[0].id]
   return layout({
     lang, path: '/', title: `Open Quipu · ${text.title}`, description: text.intro,
     schema: { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Open Quipu', inLanguage: lang, url: origin + localized(lang, '/') },
     body: `<section class="hero">
-      <a class="hero-art" href="${localized(lang, detailPath(heroId))}" aria-label="${text.viewQuipu} ${heroId}">
-        <img src="${heroImage}" width="918" height="893" alt="" fetchpriority="high">
-      </a>
+      <figure class="hero-figure">
+        <div class="hero-art" data-hero-model="${model}" data-fallback="${modelScript}">
+          <img src="${heroImage}" width="918" height="893" alt="${text.heroModel} ${heroId}" fetchpriority="high">
+          <canvas role="img" aria-label="${text.heroModel} ${heroId}" aria-describedby="hero-hint"></canvas>
+          <span data-hero-hint id="hero-hint" hidden>${text.heroGesture}</span>
+        </div>
+      </figure>
       <div class="hero-copy">
         <h1>Open Quipu</h1>
         <p class="intro">${text.intro}</p>
         <a class="hero-action" href="${localized(lang, catalogPath())}" id="collection">${text.browse} <span aria-hidden="true">→</span></a>
       </div>
-    </section>`,
+    </section>
+    <section id="what-is-a-quipu" class="landing-section landing-story">
+      <div>
+        <h2>${text.whatQuipu}</h2>
+        <p>${text.quipuHistory}</p>
+        <p>${text.quipuReading}</p>
+      </div>
+      <figure>
+        <a href="${localized(lang, detailPath(heroId))}">
+          <img src="${photograph.src}" alt="${text.photoAlt} ${heroId}" loading="lazy" width="${photograph.width}" height="${photograph.height}">
+        </a>
+        <figcaption><a href="${localized(lang, detailPath(heroId))}">${heroId} ↗</a> · <a href="${photograph.source}">${escape(photograph.credit)}</a> · <a href="${photograph.licenseUrl}">${photograph.license}</a> · ${text.photoWeb}</figcaption>
+      </figure>
+    </section>
+    <section class="landing-section">
+      <h2>${text.archiveHeading}</h2>
+      <p>${text.archiveDescription.replace('{count}', count(quipus.length, lang))}</p>
+      <p>${text.archiveViewer}</p>
+      <ul class="quipu-grid featured-grid">${['QU0001', 'QU0109', heroId].map((id) => card(byId.get(id), lang, 6)).join('')}</ul>
+      <a class="landing-link" href="${localized(lang, catalogPath())}">${text.collection} →</a>
+    </section>
+    ${databaseSection(text, lang)}`,
+  })
+}
+
+function databaseSection(text, lang, page = false) {
+  return researchSection({
+    text, organization, repository, dataSource, sourceCommit, upstream, codeSource, page,
+    registryCount: count(registryCount, lang), sqlite: `${rawData}/large/quipus.sqlite`, csv: `${dataSource}/large/csv`,
   })
 }
 
@@ -247,10 +302,7 @@ function aboutPage(lang) {
   return layout({
     lang, path, title: `${text.about} | Open Quipu`, description: text.footerMission,
     schema: { '@context': 'https://schema.org', '@type': 'AboutPage', name: text.about, inLanguage: lang, url: origin + localized(lang, path) },
-    body: researchSection({
-      text, organization, repository, dataSource, sourceCommit, upstream, codeSource,
-      registryCount: count(registryCount, lang), sqlite: `${rawData}/large/quipus.sqlite`, csv: `${dataSource}/large/csv`,
-    }),
+    body: databaseSection(text, lang, true),
   })
 }
 

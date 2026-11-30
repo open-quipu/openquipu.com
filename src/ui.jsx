@@ -78,12 +78,11 @@ export function quipuViewer({ text, diagram, recordId, lazy }) {
   )
 }
 
-export function researchSection({ text, repository, dataSource, sourceCommit, sqlite, csv, organization, upstream, registryCount, codeSource }) {
+export function researchSection({ text, repository, dataSource, sourceCommit, sqlite, csv, organization, upstream, registryCount, codeSource, page = false }) {
   return renderToStaticMarkup(
     <section className="research" id="research">
-      <h1>{text.about}</h1>
-      <p className="intro">{text.footerMission}</p>
-      <h2>{text.dataRepository}</h2>
+      {page && <><h1>{text.about}</h1><p className="intro">{text.footerMission}</p></>}
+      <h2>{text.database}</h2>
       <p>{text.repository.replace('{registry}', registryCount)}</p>
       <p>{text.basedOn} <a href={upstream}>Open Khipu Repository 2.1.0</a> · <a href={dataSource}><code>{sourceCommit.slice(0, 7)}</code></a></p>
       <div className="research-actions">

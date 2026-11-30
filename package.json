@@ -12,6 +12,7 @@
   "devDependencies": {
     "@radix-ui/react-slot": "1.5.0",
     "@tailwindcss/cli": "4.3.5",
+    "@vgpu/core": "0.6.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "esbuild": "0.28.2",
