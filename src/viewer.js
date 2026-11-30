@@ -7,9 +7,10 @@ for (const viewer of document.querySelectorAll('[data-viewer]')) {
   const width = Number(svg.getAttribute('width'))
   const height = Number(svg.getAttribute('height'))
   const toolbar = viewer.querySelector('.viewer-toolbar')
+  const dock = viewer.querySelector('.viewer-dock')
   const caption = viewer.querySelector('.viewer-caption')
   const status = caption.querySelector('[data-status]')
-  const buttons = Object.fromEntries([...toolbar.querySelectorAll('button')].map((button) => [button.dataset.action, button]))
+  const buttons = Object.fromEntries([...viewer.querySelectorAll('button[data-action]')].map((button) => [button.dataset.action, button]))
   const pointers = new Map()
   let x = 0, y = 0, scale = 1, fitted = 1
   let model, loading
@@ -42,6 +43,7 @@ for (const viewer of document.querySelectorAll('[data-viewer]')) {
     if (activeModel === returnToSvg) activeModel = null
     svg.hidden = false
     stage.classList.remove('is-3d')
+    viewer.classList.remove('has-model')
     buttons.svg.setAttribute('aria-pressed', 'true')
     buttons['3d'].setAttribute('aria-pressed', 'false')
     caption.querySelector('[data-hint="svg"]').hidden = false
@@ -61,7 +63,7 @@ for (const viewer of document.querySelectorAll('[data-viewer]')) {
     try {
       const [module, source] = await Promise.all([
         import('./model.js'),
-        fetch(svg.src, { signal: request.signal }).then((response) => {
+        fetch(viewer.dataset.modelSrc, { signal: request.signal }).then((response) => {
           if (!response.ok) throw new Error('SVG unavailable')
           return response.text()
         }),
@@ -70,6 +72,7 @@ for (const viewer of document.querySelectorAll('[data-viewer]')) {
       model = module.createModel(stage, source, () => returnToSvg(status.dataset.error))
       svg.hidden = true
       stage.classList.add('is-3d')
+      viewer.classList.add('has-model')
       buttons.svg.setAttribute('aria-pressed', 'false')
       buttons['3d'].setAttribute('aria-pressed', 'true')
       caption.querySelector('[data-hint="svg"]').hidden = true
@@ -88,7 +91,19 @@ for (const viewer of document.querySelectorAll('[data-viewer]')) {
     fit: () => model ? model.fit() : fit(),
     plus: () => model ? model.zoom(1.3) : (zoom(1.3), paint()),
     minus: () => model ? model.zoom(1 / 1.3) : (zoom(1 / 1.3), paint()),
+    fullscreen: async () => {
+      try {
+        if (document.fullscreenElement === viewer) await document.exitFullscreen()
+        else await viewer.requestFullscreen()
+      } catch {
+        status.textContent = status.dataset.fullscreenError
+      }
+    },
   }
+  if (document.fullscreenEnabled && viewer.requestFullscreen) buttons.fullscreen.hidden = false
+  viewer.addEventListener('fullscreenchange', () => {
+    buttons.fullscreen.setAttribute('aria-pressed', String(document.fullscreenElement === viewer))
+  })
   for (const [action, button] of Object.entries(buttons)) {
     button.addEventListener('click', actions[action])
   }
@@ -152,5 +167,6 @@ for (const viewer of document.querySelectorAll('[data-viewer]')) {
   stage.classList.add('is-interactive')
   fit()
   toolbar.hidden = false
+  dock.hidden = false
   caption.hidden = false
 }

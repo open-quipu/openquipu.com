@@ -23,10 +23,12 @@ Las fotografías en `data/photographs/` se publican bajo las licencias indicadas
 
 Cada plano enlaza sus datos JSON: cuerdas, uniones, intervalos de color, grupos de nudos y envolturas. Los valores fuera del rango de su propia cuerda se conservan en JSON aunque no se dibujen.
 
-El visor usa el SVG como vista inicial, con zoom y desplazamiento. La vista 3D
-se carga al seleccionarla y convierte la geometría del mismo SVG en cuerdas
-con volumen. El grosor visual y la profundidad son ilustrativos; el dataset
-no registra una distribución tridimensional.
+El visor usa el SVG medido como vista inicial, con zoom y desplazamiento.
+La vista **3D Fibras** usa las mismas trayectorias de cuerda y los colores
+Ascher, con una textura generada a partir de la torsión y la fibra cuando
+constan en el registro. El relieve, el grosor visual y la profundidad son
+ilustrativos. La presentación se inspira en la sala del
+[Buscador de Huánuco](https://github.com/melissahuertadev/visor-quipus).
 
 Las cuerdas clasificadas como `T` o `TPA`, o con nivel negativo en OKR, se dibujan hacia arriba. Las subsidiarias siguen la orientación de la cuerda a la que se unen. El JSON y la tabla conservan el nivel original y distinguen la orientación usada en el dibujo.
 

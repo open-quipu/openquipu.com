@@ -6,14 +6,21 @@ const round = (value) => Math.round(value * 100) / 100
 const nonnegative = (value) => Number.isFinite(value) && value >= 0
 const measured = (value) => nonnegative(value) && value > 0
 const groupHasPosition = (group) => group && nonnegative(group.startCm) && measured(Math.max(group.startCm, group.endCm ?? 0))
+const fiber = (svg, item, textured) => textured
+  ? `<g data-twist="${item?.twist === 'Z' ? -1 : item?.twist === 'S' ? 1 : 0}" data-nap="${['CL', 'W', 'H', 'AH'].includes(item?.fiber) ? 1 : 0}">${svg}</g>`
+  : svg
 
 function codeColors(codes, palette) {
   return [...new Set(codes.filter(Boolean).map((code) => palette.get(code) ?? neutral))]
 }
 
-function drawColor(start, end, across, horizontal, weight, swatches, dashed = false, layer = 0) {
+function drawColor(start, end, across, horizontal, weight, swatches, dashed = false, layer = 0, textured = false) {
   const at = (value) => (horizontal ? `${round(value)} ${round(across)}` : `${round(across)} ${round(value)}`)
   const path = `M${at(start)}L${at(end)}`
+  if (textured && swatches.length > 1) {
+    const dash = dashed ? ' stroke-dasharray="3 3"' : ''
+    return `<path d="${path}" fill="none" stroke="${swatches[0]}" stroke-width="${round(weight)}" data-layer="${layer}" data-ply="${swatches.slice(1).join(' ')}"${dash}/>`
+  }
   return swatches.map((color, i) => {
     const gap = 3 * (swatches.length - 1)
     const dash = i ? ` stroke-dasharray="3 ${gap}" stroke-dashoffset="${-3 * i}"` : dashed ? ' stroke-dasharray="3 3"' : ''
@@ -21,14 +28,14 @@ function drawColor(start, end, across, horizontal, weight, swatches, dashed = fa
   }).join('')
 }
 
-function paint({ start, length, direction = 1, across, weight, item, palette, horizontal = false, fallback = neutral, dashed = false, project = (x) => x }) {
+function paint({ start, length, direction = 1, across, weight, item, palette, horizontal = false, fallback = neutral, dashed = false, project = (x) => x, textured }) {
   const ranges = item.colors ?? []
   const color = (row) => codeColors(row.codes, palette)
   const intervals = ranges.filter((range) => nonnegative(range.startCm) && range.endCm > range.startCm)
   const simple = !intervals.length && ranges.length === 1 ? color(ranges[0]) : []
   const base = simple.length ? simple : [intervals.length ? neutral : fallback]
   const span = (from, to, colors, broken = false, layer = 0) => drawColor(
-    project(start + direction * from), project(start + direction * to), across, horizontal, weight, colors, broken, layer,
+    project(start + direction * from), project(start + direction * to), across, horizontal, weight, colors, broken, layer, textured,
   )
   return span(0, length, base, dashed) + intervals.map((range) => {
     const from = range.startCm * scale
@@ -61,11 +68,11 @@ function attachmentSlots(roots, groups, railLength) {
   return result
 }
 
-function drawKnots(cord, x, y, length, direction, weight, horizontal = false, project = (x) => x) {
+function drawKnots(cord, x, y, length, direction, weight, horizontal = false, project = (x) => x, material) {
   const toPoint = (across, along) => (horizontal ? [project(along), across] : [across, along]).map(round)
-  const circle = (across, along, r) => {
+  const circle = (across, along, r, color) => {
     const [cx, cy] = toPoint(across, along)
-    return `<circle cx="${cx}" cy="${cy}" r="${round(r)}" fill="${ink}"/>`
+    return `<circle cx="${cx}" cy="${cy}" r="${round(r)}" fill="${color}"/>`
   }
   return (cord.knotGroups ?? []).flatMap((group) => {
     const position = group.startCm * scale
@@ -74,11 +81,15 @@ function drawKnots(cord, x, y, length, direction, weight, horizontal = false, pr
     const end = nonnegative(group.endCm) && group.endCm > group.startCm ? Math.min(length, group.endCm * scale) : position
     return knots.map((knot, i) => {
       const along = y + direction * (position + (end - position) * i / Math.max(1, knots.length - 1))
+      const cm = Math.abs(along - y) / scale
+      const range = material && cord.colors.findLast(({ startCm, endCm }) => nonnegative(startCm) && cm >= startCm && cm <= endCm)
+      const swatch = material && (range ?? (cord.colors.length === 1 ? cord.colors[0] : null))
+      const color = material ? (swatch && codeColors(swatch.codes, material.palette)[0]) || material.fallback : ink
       const spread = Math.min(0.85, 2.4 / Math.max(1, knots.length - 1))
       const across = x + (end === position ? (i - (knots.length - 1) / 2) * spread : 0)
       const r = Math.max(0.56, weight * 0.62)
       if (knot.type === 'E' || knot.type === 'EE') {
-        return circle(across - r * 0.55, along - r * 0.65, r * 0.78) + circle(across + r * 0.55, along + r * 0.65, r * 0.78)
+        return circle(across - r * 0.55, along - r * 0.65, r * 0.78, color) + circle(across + r * 0.55, along + r * 0.65, r * 0.78, color)
       }
       if (['L', 'LL', 'BL', 'SP'].includes(knot.type)) {
         const turns = Math.max(1, Math.min(23, Math.round(knot.turns || 1)))
@@ -88,14 +99,14 @@ function drawKnots(cord, x, y, length, direction, weight, horizontal = false, pr
           const [bx, by] = toPoint(across + r, along + (j - (turns - 1) / 2) * spacing)
           return `M${ax} ${ay}L${bx} ${by}`
         })
-        return `<path d="${lines.join('')}" fill="none" stroke="${ink}" stroke-width="${round(r * 0.6)}"/>`
+        return `<path d="${lines.join('')}" fill="none" stroke="${color}" stroke-width="${round(r * 0.6)}"${material ? ' data-turns=""' : ''}/>`
       }
-      return circle(across, along, knot.type === 'S' ? r : r * 0.78)
+      return circle(across, along, knot.type === 'S' ? r : r * 0.78, color)
     })
   }).join('')
 }
 
-export function recordDiagram(record, palette, { spread = false } = {}) {
+export function recordDiagram(record, palette, { spread = false, textured = false } = {}) {
   const nodes = new Map(record.cords.map((cord) => [cord.cord_id, cord]))
   const drawn = new Set()
   const children = new Map()
@@ -153,26 +164,29 @@ export function recordDiagram(record, palette, { spread = false } = {}) {
       )
       const length = (known ? cord.lengthCm : Math.max(5, lowerBound)) * scale
       if (!known || unknownJoin) estimated = true
-      const weight = measured(cord.thicknessMm) ? Math.max(0.29, Math.min(2.2, cord.thicknessMm * scale * 0.033)) : 0.45
+      const weight = textured
+        ? (measured(cord.thicknessMm) ? Math.max(0.65, Math.min(4.5, cord.thicknessMm * scale / 10)) : 1.15)
+        : measured(cord.thicknessMm) ? Math.max(0.29, Math.min(2.2, cord.thicknessMm * scale * 0.033)) : 0.45
       const end = start + direction * length
       const bend = Math.min(4, length * 0.25) * direction
       const first = cord.colors[0]
       const color = first ? codeColors(first.codes, palette)[0] : palette.get(cord.color_pattern?.trim())
+      const fallback = color ?? neutral
       if (axis !== stem) {
         const control = `${round(stem)} ${round(start)}`
-        strokes.push(`<path d="M${round(axis)} ${round(start)}Q${control} ${round(stem)} ${round(start + bend)}" fill="none" stroke="${color ?? neutral}" stroke-width="${round(weight)}"${unknownJoin ? ' stroke-dasharray="2 2"' : ''}/>`)
+        strokes.push(fiber(`<path d="M${round(axis)} ${round(start)}Q${control} ${round(stem)} ${round(start + bend)}" fill="none" stroke="${fallback}" stroke-width="${round(weight)}"${unknownJoin ? ' stroke-dasharray="2 2"' : ''}/>`, cord, textured))
       }
-      strokes.push(paint({ start, length, direction, across: stem, weight, item: cord, palette, fallback: color ?? neutral, dashed: !known }))
+      strokes.push(fiber(paint({ start, length, direction, across: stem, weight, item: cord, palette, fallback, dashed: !known, textured }), cord, textured))
       if (unknownJoin) marks.push(`<circle cx="${round(axis)}" cy="${round(start)}" r="0.62" fill="#f6f6f4" stroke="${neutral}" stroke-width="0.3"/>`)
       for (const wrap of cord.wraps) {
         const wrapEnd = Math.min(length, (wrap.endCm > wrap.startCm ? wrap.endCm : wrap.startCm + (wrap.lengthCm || 0)) * scale)
         const wrapStart = wrap.startCm * scale
         if (nonnegative(wrap.startCm) && wrapEnd > wrapStart) {
           strokes.push(paint({ start: start + direction * wrapStart, length: wrapEnd - wrapStart, direction,
-            across: stem, weight: weight + 1, item: wrap, palette, fallback: primaryNeutral }))
+            across: stem, weight: weight + 1, item: wrap, palette, fallback: primaryNeutral, textured }))
         }
       }
-      marks.push(drawKnots(cord, stem, start, length, direction, weight))
+      marks.push(drawKnots(cord, stem, start, length, direction, weight, false, undefined, textured && { palette, fallback }))
       reach(stem, end)
       let nextLane = stem + gap
       descendants.forEach((child, i) => {
@@ -232,7 +246,7 @@ export function recordDiagram(record, palette, { spread = false } = {}) {
         if (spread) memberLane += laneCount(cord) * gap
       }
       strokes.push(paint({ start: 0, length, direction, across: x, weight, item: sleeve, palette,
-        fallback: primaryNeutral, dashed: !measured(sleeve.lengthCm) }))
+        fallback: primaryNeutral, dashed: !measured(sleeve.lengthCm), textured }))
       reach(x + weight / 2, direction * length)
       if (spread) nextRoot = Math.max(x + gap * 2, memberLane + gap)
     }
@@ -256,10 +270,13 @@ export function recordDiagram(record, palette, { spread = false } = {}) {
         estimated = true
       }
       if (railLength) {
-        const weight = measured(main?.thicknessMm) ? Math.max(1.2, Math.min(4.5, main.thicknessMm * scale / 20)) : 1.8
-        rail += paint({ start: railStart, length: railLength, across: 0, weight, item: main,
-          palette, horizontal: true, fallback: primaryNeutral, project })
-        marks.push(drawKnots(main, 0, railStart, railLength, 1, weight, true, project))
+        const minWeight = textured ? 2.5 : 1.2
+        const weight = measured(main?.thicknessMm)
+          ? Math.max(minWeight, Math.min(textured ? 6 : 4.5, main.thicknessMm * scale / (textured ? 10 : 20)))
+          : textured ? 2.8 : 1.8
+        rail += fiber(paint({ start: railStart, length: railLength, across: 0, weight, item: main,
+          palette, horizontal: true, fallback: primaryNeutral, project, textured }), main, textured)
+        marks.push(drawKnots(main, 0, railStart, railLength, 1, weight, true, project, textured && { palette, fallback: primaryNeutral }))
       }
       if (main?.connectedTo) rail += `<circle cx="${railStart}" cy="0" r="3" stroke="${ink}" fill="none"/>`
       reach(displayEnd, 0)

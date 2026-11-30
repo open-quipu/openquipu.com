@@ -111,7 +111,10 @@ for (const quipu of quipus) {
       const { svg: spacedSvg } = recordDiagram(record, displayPalette, { spread: true })
       const spaced = `diagrams/${id}-${record.id}.spread.${assetsVersion}.svg`
       await writeFile(join(output, 'assets', spaced), spacedSvg)
-      record.diagram = { ...diagram, path: asset(file), spaced: asset(spaced) }
+      const { svg: modelSvg } = recordDiagram(record, palette, { textured: true })
+      const model = `diagrams/${id}-${record.id}.fiber.${assetsVersion}.svg`
+      await writeFile(join(output, 'assets', model), modelSvg)
+      record.diagram = { ...diagram, path: asset(file), spaced: asset(spaced), model: asset(model) }
     }
   }
 }

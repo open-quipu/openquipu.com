@@ -19,8 +19,9 @@ export const locales = {
     viewer: {
       controls: 'Controles del visualizador', mode: 'Modo de visualización', zoom: 'Zoom',
       minus: 'Alejar', plus: 'Acercar', fit: 'Ajustar a la vista',
+      fibers: 'Fibras', fullscreen: 'Pantalla completa', fullscreenError: 'No se pudo abrir la pantalla completa.',
       svgHint: 'Escala en centímetros. Si solo se conocen los límites de un grupo, las uniones dentro de él son aproximadas. Arrastra para mover o usa + / − para acercar o alejar.',
-      modelHint: 'Arrastra para girar; usa Shift + arrastrar para mover. La profundidad es ilustrativa. Usa el SVG 2D para comparar distancias.',
+      modelHint: 'Arrastra para girar, haz pinza o usa + / − para acercar o alejar. El relieve de las fibras y la profundidad son ilustrativos. Consulta el SVG 2D para medir distancias.',
       loading: 'Cargando vista 3D…', error: 'La vista 3D no está disponible en este navegador. Puedes seguir explorando el SVG.',
     },
     photographs: 'Fotografías de la pieza', noPhoto: 'Todavía no hay una fotografía verificada para esta ficha.',
@@ -59,8 +60,9 @@ export const locales = {
     viewer: {
       controls: 'Controles do visualizador', mode: 'Modo de visualização', zoom: 'Zoom',
       minus: 'Reduzir', plus: 'Ampliar', fit: 'Ajustar à vista',
+      fibers: 'Fibras', fullscreen: 'Tela cheia', fullscreenError: 'Não foi possível abrir a tela cheia.',
       svgHint: 'Escala em centímetros. Quando só se conhecem os limites de um grupo, as ligações dentro dele são aproximadas. Arraste para mover ou use + / − para ajustar o zoom.',
-      modelHint: 'Arraste para girar; use Shift + arrastar para mover. A profundidade é ilustrativa. Use o SVG 2D para comparar distâncias.',
+      modelHint: 'Arraste para girar e use o gesto de pinça ou + / − para controlar o zoom. O relevo das fibras e a profundidade são ilustrativos. Consulte o SVG 2D para medir distâncias.',
       loading: 'Carregando vista 3D…', error: 'A vista 3D não está disponível neste navegador. Você ainda pode explorar o SVG.',
     },
     photographs: 'Fotografias da peça', noPhoto: 'Ainda não há uma fotografia verificada para este registro.',
@@ -99,8 +101,9 @@ export const locales = {
     viewer: {
       controls: 'Viewer controls', mode: 'View mode', zoom: 'Zoom',
       minus: 'Zoom out', plus: 'Zoom in', fit: 'Fit to view',
+      fibers: 'Fibers', fullscreen: 'Fullscreen', fullscreenError: 'Could not enter fullscreen.',
       svgHint: 'Scale in centimeters. When only the group bounds are recorded, individual attachments within the group are estimated. Drag to pan or use + / − to zoom.',
-      modelHint: 'Drag to orbit; Shift + drag to pan. Depth is illustrative. Use the 2D SVG to compare distances.',
+      modelHint: 'Drag to orbit, pinch or use + / − to zoom. Fiber relief and depth are illustrative. Use the 2D SVG to measure distances.',
       loading: 'Loading 3D view…', error: '3D is unavailable in this browser. You can still explore the SVG.',
     },
     photographs: 'Artifact photographs', noPhoto: 'There is no verified photograph for this entry yet.',
