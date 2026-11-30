@@ -7,6 +7,8 @@ import { recordDiagram } from './physical-diagram.mjs'
 import { thumbnail } from './thumbnail.mjs'
 import { loadCollection } from './records.mjs'
 import { locales } from './text.mjs'
+import { brandPage, buildBrand } from './brand.mjs'
+import { brandText } from './brand-text.mjs'
 import { quipuViewer, researchSection, searchInput } from './ui.jsx'
 
 const origin = 'https://openquipu.com'
@@ -76,8 +78,6 @@ const viewerScript = await fingerprint('viewer', 'js', (await readFile('src/view
 await writeFile(join(output, 'assets', 'space-grotesk-latin-v22.woff2'), await readFile('src/space-grotesk-latin-v22.woff2'))
 await fingerprint('ofl-space-grotesk', 'txt', await readFile('src/OFL-Space-Grotesk.txt'))
 const searchScript = await fingerprint('search', 'js', await readFile('src/search.js'))
-const icon = await fingerprint('icon', 'svg', await readFile('src/icon.svg'))
-const ogImage = await fingerprint('openquipu', 'png', await readFile('src/share.png'))
 const license = await fingerprint('license', 'txt', await readFile('data/LICENSE'))
 const okrLicense = await fingerprint('license-okr', 'txt', await readFile('data/LICENSE-OKR.txt'))
 const assetsVersion = `${sourceCommit.slice(0, 8)}-${hash(Buffer.concat(await Promise.all(
@@ -95,6 +95,10 @@ const displayPalette = new Map([...palette].map(([code, hex]) => {
   }
   return [code, `#${channels.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`]
 }))
+const brandDiagrams = Object.fromEntries(['QU0006', 'QU0001'].map((id) => [id, thumbnail(byId.get(id).records, displayPalette)]))
+const brand = await buildBrand(output, brandDiagrams)
+const icon = await fingerprint('icon', 'svg', brand.icon)
+const ogImage = await fingerprint('openquipu', 'png', brand.shareImage)
 for (const quipu of quipus) {
   const id = quipu.quipu_id
   const thumb = `thumbs/${id}.${assetsVersion}.svg`
@@ -142,6 +146,7 @@ function footer(lang) {
       <ul>
         <li><a href="${home}#collection">${text.collection}</a></li>
         <li><a href="${home}#research">${text.about}</a></li>
+        <li><a href="${localized(lang, '/brand')}">${brandText[lang].title}</a></li>
         <li><a href="${organization}">${text.organization}</a></li>
         <li><a href="${codeSource}">${text.code}</a></li>
       </ul>
@@ -347,6 +352,11 @@ async function pageFile(lang, path, html) {
 }
 
 for (const lang of languages) {
+  const brandTitle = `${brandText[lang].title} | Open Quipu`
+  await pageFile(lang, '/brand', layout({
+    lang, path: '/brand', title: brandTitle, description: brandText[lang].description, body: brandPage(lang),
+    schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: brandTitle, inLanguage: lang, url: origin + localized(lang, '/brand') },
+  }))
   for (let page = 1; page <= pageCount; page++) await pageFile(lang, catalogPath(page), gallery(lang, page))
   for (const quipu of quipus) await pageFile(lang, detailPath(quipu.quipu_id), detail(quipu, lang))
 }

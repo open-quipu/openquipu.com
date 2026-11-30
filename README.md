@@ -13,6 +13,8 @@ npm run build
 
 El sitio se genera en `dist/`. Sirve las páginas `.html` con URLs limpias, como establece `vercel.json`. La colección y los diagramas funcionan sin JavaScript; la búsqueda carga el índice completo solo al escribir.
 
+El kit de marca se genera en cada compilación. Las páginas `/brand`, `/pt/brand` y `/en/brand` ofrecen el logotipo, ilustraciones y archivos para descargar. El símbolo de `src/icon.svg` y el nombre trazado de `src/brand-wordmark.svg` son los SVG maestros; `src/brand.mjs` genera sus variantes, la portada social y el ZIP.
+
 ## Datos
 
 La compilación usa la edición grande de Open Quipu (`large/quipus.sqlite`), fijada al commit [`455efc4`](https://github.com/open-quipu/quipus/tree/455efc485496bf5e0836119e5806ad2c9ce881e8). El archivo se distribuye bajo la [licencia MIT de Open Quipu](data/LICENSE) y conserva el [aviso de licencia original de OKR](data/LICENSE-OKR.txt). Fuente original: [Open Khipu Repository 2.1.0](https://doi.org/10.5281/zenodo.18025748).

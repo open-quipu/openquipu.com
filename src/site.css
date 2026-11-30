@@ -71,6 +71,36 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.45rem); letter-spacing: -.06em; }
 .hero-diagram:hover, .card:hover { border-color: var(--mark); }
 .hero-diagram:hover > span, .card:hover strong { color: var(--mark); }
 .collection { border-top: 1px solid var(--line); padding-top: 24px; }
+.brand-page { max-width: 1000px; margin-inline: auto; padding-bottom: 64px; }
+.brand-hero { padding-block: clamp(40px, 7vw, 92px) 36px; }
+.brand-kit { display: inline-flex; align-items: center; gap: 16px; min-height: 48px; margin-top: 24px; padding: 0 16px; background: var(--ink); color: var(--paper); font-weight: 600; text-decoration: none; }
+.brand-kit:hover { background: var(--mark); }
+.brand-section { margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--line); }
+.brand-note { margin-top: 12px; color: var(--muted); line-height: 1.5; }
+.brand-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.brand-card { min-width: 0; margin: 0; border: 1px solid var(--line); background: var(--surface); }
+.brand-preview { display: grid; place-items: center; aspect-ratio: 2.2; padding: 20px; background: var(--paper); }
+.brand-preview-dark { background: var(--ink); }
+.brand-preview img { width: min(78%, 288px); height: auto; }
+.brand-preview .brand-preview-symbol { width: clamp(55px, 9vw, 94px); }
+.brand-card figcaption { border-top: 1px solid var(--line); padding: 14px 16px 2px; font-weight: 600; }
+.brand-downloads, .brand-palette { list-style: none; padding: 0; }
+.brand-downloads { display: flex; flex-wrap: wrap; gap: 0 12px; margin: 0; }
+.brand-downloads a { display: inline-grid; place-items: center; min-height: 44px; min-width: 44px; font: .78rem ui-monospace, monospace; text-underline-offset: 3px; }
+.brand-downloads a:hover { color: var(--mark); }
+.brand-artwork img { width: 100%; height: clamp(160px, 28vw, 260px); object-fit: contain; background: var(--paper); }
+.brand-artwork-avatar-dark img { background: var(--ink); }
+.brand-artwork-quipu-QU0001 img, .brand-artwork-quipu-QU0006 img { background: var(--canvas); }
+.brand-palette { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.brand-palette li { font-size: .9rem; }
+.brand-palette span { display: block; height: 56px; margin-bottom: 8px; border: 1px solid var(--line); }
+.brand-palette code { display: block; color: var(--muted); }
+.brand-type { padding-top: 14px; border-top: 1px solid var(--line); font-size: 1.3rem; font-weight: 700; }
+.brand-type span { font-size: 1rem; font-weight: 400; color: var(--muted); }
+@media (max-width: 560px) {
+  .brand-grid { grid-template-columns: minmax(0, 1fr); }
+  .brand-palette { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .collection-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 16px; }
 .search { width: min(100%, 320px); }
 .search label { display: block; font-size: .82rem; color: var(--muted); margin-bottom: 4px; }
