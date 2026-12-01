@@ -15,6 +15,7 @@ test('coincident attachments fit nested bends, descendants, and adjacent roots i
   }
   const children = Array.from({ length: 32 }, (_, i) => cord(i + 3, 1, 2, 3))
   const nested = children.flatMap((child, i) => [cord(35 + 2 * i, child.cord_id, 3, 0.5), cord(36 + 2 * i, child.cord_id, 3, 0.5)])
+  for (let i = 1; i < nested.length; i += 2) nested[i].lengthCm = 15
   const cords = [cord(1, null, 1, 2), cord(2, null, 1, 2), ...children, ...nested]
   const record = { id: 'dense', cords, primary: [{ id: 'primary', lengthCm: 10 }], groups: [], sleeves: [], sleeveGroups: [] }
   const svg = recordDiagram(record, palette, { spread: true }).svg
@@ -37,23 +38,25 @@ test('coincident attachments fit nested bends, descendants, and adjacent roots i
   axes.sort((a, b) => a - b)
   assert.ok(axes.every((x, i) => i === 0 || x - axes[i - 1] >= 13))
   assert.equal(axes.at(-1), Number(path(cords[1]).match(/^M([\d.]+)/)[1]), 'neighbor starts beyond the entire branch family')
-  for (const side of [0, 1]) {
+  function verifyNest(siblings) {
     let previousBend
-    for (const child of children.filter((_, i) => i % 2 === side)) {
-      // The curve starts horizontally, meets its own vertical stem tangentially,
-      // and leaves space for the next inner arm before that arm starts.
+    for (const child of siblings) {
+      // Each curve joins its own stem tangentially, and each inner arm fits
+      // between the parent and the preceding outer arm.
       const data = path(child)
       const match = data.match(/^M([\d.]+) ([\d.]+)Q([\d.]+) \2 \3 ([\d.]+)L\3 ([\d.]+)$/)
       assert.ok(match, data)
       const [, axis, start, stem, tangent, end] = match.map(Number)
       assert.ok(start < tangent && tangent < end)
-      assert.equal(Math.sign(stem - axis), side === 0 ? 1 : -1)
-      const radius = Math.abs(stem - axis)
+      assert.ok(stem > axis)
       if (previousBend) {
-        assert.ok(previousBend.radius > radius)
+        assert.equal(axis, previousBend.axis)
+        assert.ok(previousBend.stem - stem >= 13)
         assert.ok(start - previousBend.tangent >= 13)
       }
-      previousBend = { radius, tangent }
+      previousBend = { axis, stem, tangent }
     }
   }
+  verifyNest(children)
+  for (let i = 0; i < nested.length; i += 2) verifyNest([nested[i + 1], nested[i]])
 })

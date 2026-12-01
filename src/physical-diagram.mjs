@@ -235,8 +235,13 @@ export function recordDiagram(record, palette, { spread = false, textured = fals
       const along = measuredJoin ? reported * scale : length * (0.26 + 0.58 * (i + 1) / (descendants.length + 1))
       return { cord: child, layout: layoutFor(child), along, uncertain: !measuredJoin }
     })
-    if (spread) joins.sort((a, b) => a.along - b.along)
-    joins.forEach((join, i) => { join.side = i % 2 ? -1 : 1 })
+    // At a shared attachment, put the longer measured arm on the outside.
+    // Keep recorded order when the measured lengths are equal or both missing.
+    if (spread) joins.sort((a, b) => a.along - b.along ||
+      (b.layout.known ? b.layout.length : 0) - (a.layout.known ? a.layout.length : 0))
+    // In the schematic, siblings share one side so each successive arm can
+    // sit inside the previous one. The measured drawing keeps its original offsets.
+    joins.forEach((join, i) => { join.side = spread || i % 2 === 0 ? 1 : -1 })
     const layout = { ...packBranches(joins), length, known }
     layouts.set(cord, layout)
     return layout
@@ -270,15 +275,14 @@ export function recordDiagram(record, palette, { spread = false, textured = fals
       const bend = axis === stem ? 0 : spread ? unit : Math.min(4, length * 0.25)
       const lead = spread ? bend : 0
       const anchors = [[0, lead]]
-      const lastOnSide = new Map()
       let shift = lead
+      let previousJoin = -unit
       const joins = branches.map((child) => {
         let distance = child.along
         if (spread) {
           // The outer bend clears the inner subtree before that subtree starts.
-          const previous = lastOnSide.get(child.side) ?? -unit
-          distance = Math.max(child.along + shift, lead + unit, previous + 2 * unit)
-          lastOnSide.set(child.side, distance)
+          distance = Math.max(child.along + shift, lead + unit, previousJoin + 2 * unit)
+          previousJoin = distance
           shift = distance - child.along
           anchors.push([child.along, distance])
         }
